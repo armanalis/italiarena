@@ -462,8 +462,9 @@ export function MatchmakingLobby({
       return;
     }
 
+    // Private: signed-in players only (a realtime.messages policy).
     const channel = supabase.channel("waiting_room", {
-      config: { presence: { key: profile.id } },
+      config: { private: true, presence: { key: profile.id } },
     });
 
     channel

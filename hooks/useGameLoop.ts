@@ -651,8 +651,9 @@ export function useGameLoop({
     channelReadyRef.current = false;
     pendingBroadcastsRef.current = [];
 
+    // Private: only this match's two players may join (a realtime.messages policy).
     const channel = supabase.channel(`game_session:${sessionId}`, {
-      config: { broadcast: { self: false } },
+      config: { private: true, broadcast: { self: false } },
     });
 
     channel
