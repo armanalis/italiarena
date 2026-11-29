@@ -3,9 +3,10 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { translator, UI_LANGUAGE_COOKIE, UI_LANGUAGE_MAX_AGE, type Dictionary, type UiLanguage } from "@/lib/i18n";
 
-const UiLanguageContext = createContext<{ language: UiLanguage; dictionary: Dictionary | null }>({
+const UiLanguageContext = createContext<{ language: UiLanguage; dictionary: Dictionary | null; targetOnly: boolean }>({
   language: "en",
   dictionary: null,
+  targetOnly: false,
 });
 
 /** Hands the app language to client components; keeps a first, system-picked language in the cookie. */
@@ -13,6 +14,7 @@ export function UiLanguageProvider({
   language,
   dictionary,
   remember,
+  targetOnly,
   children,
 }: {
   language: UiLanguage;
@@ -20,6 +22,8 @@ export function UiLanguageProvider({
   dictionary: Dictionary | null;
   /** No cookie yet: store this one, so the first language stays the same. */
   remember: boolean;
+  /** Arena questions in the language being learned (Settings). */
+  targetOnly: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -27,12 +31,17 @@ export function UiLanguageProvider({
       document.cookie = `${UI_LANGUAGE_COOKIE}=${language}; path=/; max-age=${UI_LANGUAGE_MAX_AGE}; samesite=lax`;
     }
   }, [language, remember]);
-  const value = useMemo(() => ({ language, dictionary }), [language, dictionary]);
+  const value = useMemo(() => ({ language, dictionary, targetOnly }), [language, dictionary, targetOnly]);
   return <UiLanguageContext.Provider value={value}>{children}</UiLanguageContext.Provider>;
 }
 
 export function useUiLanguage() {
   return useContext(UiLanguageContext).language;
+}
+
+/** Settings → questions in the language being learned. */
+export function useTargetOnlyQuestions() {
+  return useContext(UiLanguageContext).targetOnly;
 }
 
 /** Client components: const t = useT(); t("Enter the Arena"). */

@@ -60,7 +60,7 @@ import { AddToHomeScreenGuide } from "@/components/settings/add-to-home-screen-g
 import { NotificationsSettingsCard } from "@/components/settings/notifications-settings-card";
 import { PrivacyDataCard } from "@/components/settings/privacy-data-card";
 import { cn } from "@/lib/utils";
-import { UiLanguageCard } from "@/components/settings/ui-language-card";
+import { QuestionLanguageCard, UiLanguageCard } from "@/components/settings/ui-language-card";
 import { fill, useT, useUiLanguage } from "@/components/ui-language-provider";
 import { useHydrated } from "@/hooks/use-browser-value";
 
@@ -238,6 +238,7 @@ export function SettingsPanels({
   return (
     <div className="grid w-full max-w-3xl gap-6">
       <UiLanguageCard />
+      <QuestionLanguageCard />
       {guest ? (
         <Card className="border-amber-500/30 bg-amber-500/5">
           <CardHeader>

@@ -16,7 +16,7 @@ import { PRODUCTION_SITE_URL } from "@/lib/site-url";
 import { APP_NAME } from "@/lib/legal";
 import { cn } from "@/lib/utils";
 import { UiLanguageProvider } from "@/components/ui-language-provider";
-import { dictionaryFor, getT, getUiLanguage } from "@/lib/i18n-server";
+import { dictionaryFor, getT, getTargetOnlyQuestions, getUiLanguage } from "@/lib/i18n-server";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -58,14 +58,16 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { language, fromCookie } = await getUiLanguage();
+  const [{ language, fromCookie }, targetOnly] = await Promise.all([getUiLanguage(), getTargetOnlyQuestions()]);
   return (
     // lang: screen readers, and Turkish upper case (i → İ) in uppercase text.
     <html lang={language} suppressHydrationWarning className={cn("font-sans", inter.variable)}>
       <body className="flex h-dvh min-h-dvh w-full min-w-[320px] flex-col antialiased">
         {/* Saved sidebar width before first paint (no jump on load). */}
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_WIDTH_BOOT_SCRIPT }} />
-        <UiLanguageProvider language={language} dictionary={dictionaryFor(language)} remember={!fromCookie}>
+        <UiLanguageProvider language={language} dictionary={dictionaryFor(language)} remember={!fromCookie}
+          targetOnly={targetOnly}
+        >
           <ThemeProvider
             attribute="class"
             defaultTheme="system"

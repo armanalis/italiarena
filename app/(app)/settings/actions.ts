@@ -12,7 +12,13 @@ import {
   revalidateUserDashboard,
 } from "@/lib/dashboard-cache";
 import { createClient } from "@/utils/supabase/server";
-import { isUiLanguage, UI_LANGUAGE_COOKIE, UI_LANGUAGE_MAX_AGE, type UiLanguage } from "@/lib/i18n";
+import {
+  isUiLanguage,
+  QUESTION_LANGUAGE_COOKIE,
+  UI_LANGUAGE_COOKIE,
+  UI_LANGUAGE_MAX_AGE,
+  type UiLanguage,
+} from "@/lib/i18n";
 import {
   DEFAULT_LANGUAGE,
   isProficiencyLevel,
@@ -241,6 +247,22 @@ export async function setUiLanguage(language: UiLanguage): Promise<SettingsActio
   }
   (await cookies()).set(UI_LANGUAGE_COOKIE, language, { path: "/", maxAge: UI_LANGUAGE_MAX_AGE, sameSite: "lax" });
   // Every page was drawn in the old language.
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+/** Arena questions in the language being learned (where the bank has them), on this device. */
+export async function setTargetOnlyQuestions(targetOnly: boolean): Promise<SettingsActionResult> {
+  if (typeof targetOnly !== "boolean") {
+    return { success: false, error: "Unknown setting." };
+  }
+  const jar = await cookies();
+  if (targetOnly) {
+    jar.set(QUESTION_LANGUAGE_COOKIE, "target", { path: "/", maxAge: UI_LANGUAGE_MAX_AGE, sameSite: "lax" });
+  } else {
+    jar.delete(QUESTION_LANGUAGE_COOKIE);
+  }
+  // Mistakes and recent matches were drawn with the other texts.
   revalidatePath("/", "layout");
   return { success: true };
 }

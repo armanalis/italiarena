@@ -78,6 +78,26 @@ check("a question in Turkish or Italian: the bank's text where it has it, Englis
   assert.equal(question.question_text, "What does 'il cane' mean?", "the original is not changed (speech reads it)");
 });
 
+check("questions in the language being learned: text_target first, else the app language", () => {
+  const question = {
+    question_text: "What does 'il cane' mean?",
+    option_a: "the dog", option_b: "the cat", option_c: "the fish", option_d: "the bird",
+    text_tr: { question_text: "'il cane' ne anlama gelir?", option_a: "köpek" },
+    text_it: null,
+    text_target: { question_text: "Cosa significa 'il cane'?", option_a: "un animale che abbaia" },
+  };
+  const target = localizeQuestion(question, "tr", true);
+  assert.equal(target.question_text, "Cosa significa 'il cane'?");
+  assert.equal(getOptionText(target, "A"), "un animale che abbaia");
+  assert.equal(getOptionText(target, "B"), "the cat", "a missing key stays as it was");
+  assert.equal(localizeQuestion(question, "tr").question_text, "'il cane' ne anlama gelir?", "off: as before");
+  assert.equal(localizeQuestion({ ...question, text_target: null }, "tr", true).question_text, "'il cane' ne anlama gelir?", "no target text: the app language");
+  const english = { ...question, language: "English", question_text: "What does 'furious' mean?", text_target: null };
+  assert.equal(localizeQuestion(english, "tr", true), english, "English questions are in English already");
+  assert.equal(buildAiExplanationCacheKey("q", "B", "tr", true), "q:B:tr:target");
+  assert.equal(buildAiExplanationCacheKey("q", "B", "en", true), "q:B:target");
+});
+
 check("AI explanations: in the app language, cached apart; English keys as before", () => {
   assert.equal(buildAiExplanationCacheKey("q", "B"), "q:B");
   assert.equal(buildAiExplanationCacheKey("q", null, "en"), "q:none");

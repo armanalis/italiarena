@@ -12,7 +12,7 @@ import { extractQuestionIds } from "@/lib/session-playlist";
 import { normalizeQuestionCategory, REGULAR_MATCH_QUESTIONS } from "@/lib/match";
 import { getOptionText, localizeQuestion } from "@/lib/resolve-match-questions";
 import { resolveQuestionsWithAnswers } from "@/lib/questions-with-answers";
-import { getUiLanguage } from "@/lib/i18n-server";
+import { getTargetOnlyQuestions, getUiLanguage } from "@/lib/i18n-server";
 import type { UiLanguage } from "@/lib/i18n";
 import { speakableQuestion } from "@/lib/speech";
 import { createClient } from "@/utils/supabase/server";
@@ -74,18 +74,19 @@ export async function getRecentMatchesWithQuestions(): Promise<RecentMatchesData
 
   const language = profile.target_language ?? DEFAULT_LANGUAGE;
   // Read outside the cache (request data is not allowed inside) and part of its key.
-  const { language: uiLanguage } = await getUiLanguage();
+  const [{ language: uiLanguage }, targetOnly] = await Promise.all([getUiLanguage(), getTargetOnlyQuestions()]);
   return cachedDashboardQuery(
-    ["recent-matches", profile.id, language, uiLanguage],
+    ["recent-matches", profile.id, language, uiLanguage, targetOnly ? "target" : "ui"],
     dashboardTag(profile.id, "recent-matches"),
-    () => fetchRecentMatchesWithQuestions(profile.id, language, uiLanguage)
+    () => fetchRecentMatchesWithQuestions(profile.id, language, uiLanguage, targetOnly)
   );
 }
 
 async function fetchRecentMatchesWithQuestions(
   userId: string,
   language: string,
-  uiLanguage: UiLanguage
+  uiLanguage: UiLanguage,
+  targetOnly: boolean
 ): Promise<RecentMatchesData> {
   const supabase = await createClient();
 
@@ -173,7 +174,7 @@ async function fetchRecentMatchesWithQuestions(
           return [];
         }
 
-        const shown = localizeQuestion(question, uiLanguage);
+        const shown = localizeQuestion(question, uiLanguage, targetOnly);
         const options = OPTION_KEYS.map((key) => ({
           key,
           text: getOptionText(shown, key),

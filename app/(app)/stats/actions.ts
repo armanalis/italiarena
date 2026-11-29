@@ -8,7 +8,7 @@ import { NOUN_QUESTION_PREFIX } from "@/lib/articles";
 import { nextReview, REVIEWS_TO_LEARN } from "@/lib/review";
 import { italyToday } from "@/lib/wordle";
 import { resolveNounQuestions, resolveQuestionsWithAnswers } from "@/lib/questions-with-answers";
-import { getUiLanguage } from "@/lib/i18n-server";
+import { getTargetOnlyQuestions, getUiLanguage } from "@/lib/i18n-server";
 import type { UiLanguage } from "@/lib/i18n";
 import { localizeQuestion } from "@/lib/resolve-match-questions";
 import { isAnswerCorrect } from "@/lib/scoring";
@@ -72,12 +72,12 @@ export async function getUserMistakes(): Promise<UserMistakeWithQuestion[]> {
 
   const language = profile.target_language ?? DEFAULT_LANGUAGE;
   // Read outside the cache (request data is not allowed inside) and part of its key.
-  const { language: uiLanguage } = await getUiLanguage();
+  const [{ language: uiLanguage }, targetOnly] = await Promise.all([getUiLanguage(), getTargetOnlyQuestions()]);
   return cachedDashboardQuery(
     // v2: rows carry next_review_on; never serve a copy cached before it existed.
-    ["user-mistakes-v2", profile.id, language, uiLanguage],
+    ["user-mistakes-v2", profile.id, language, uiLanguage, targetOnly ? "target" : "ui"],
     dashboardTag(profile.id, "statistics"),
-    () => fetchUserMistakes(profile.id, language, uiLanguage)
+    () => fetchUserMistakes(profile.id, language, uiLanguage, targetOnly)
   );
 }
 
@@ -104,7 +104,8 @@ export async function getReportedQuestionIds(): Promise<string[]> {
 async function fetchUserMistakes(
   userId: string,
   language: string,
-  uiLanguage: UiLanguage
+  uiLanguage: UiLanguage,
+  targetOnly: boolean
 ): Promise<UserMistakeWithQuestion[]> {
   const supabase = await createClient();
 
@@ -139,7 +140,7 @@ async function fetchUserMistakes(
       practice_streak: row.practice_streak,
       next_review_on: row.next_review_on,
       last_mistaken_at: row.last_mistaken_at,
-      question: localizeQuestion(question, uiLanguage),
+      question: localizeQuestion(question, uiLanguage, targetOnly),
     });
   }
 

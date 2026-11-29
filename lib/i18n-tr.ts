@@ -23,6 +23,10 @@ export const TR: Record<string, string> = {
 
   // Settings: app language
   "App language": "Uygulama dili",
+  "Question language": "Soru dili",
+  "Language I'm learning": "Öğrendiğim dil",
+  "Arena questions and their answers. A question not yet written in the language you are learning stays as it is.":
+    "Arena soruları ve şıkları. Öğrendiğin dilde henüz yazılmamış bir soru olduğu gibi kalır.",
   "Menus, buttons and messages. The language you are learning stays the same.":
     "Menüler, butonlar ve mesajlar. Öğrendiğin dil aynı kalır.",
   "Could not change the language. Try again.": "Dil değiştirilemedi. Tekrar dene.",

@@ -2,7 +2,15 @@ import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { getAuthUserId } from "@/lib/auth";
-import { isUiLanguage, translator, uiLanguageFromHeader, UI_LANGUAGE_COOKIE, type Dictionary, type UiLanguage } from "@/lib/i18n";
+import {
+  isUiLanguage,
+  QUESTION_LANGUAGE_COOKIE,
+  translator,
+  uiLanguageFromHeader,
+  UI_LANGUAGE_COOKIE,
+  type Dictionary,
+  type UiLanguage,
+} from "@/lib/i18n";
 import { IT } from "@/lib/i18n-it";
 import { TR } from "@/lib/i18n-tr";
 import { createClient } from "@/utils/supabase/server";
@@ -27,6 +35,11 @@ export const getUiLanguage = cache(async (): Promise<{ language: UiLanguage; fro
   }
   return { language: uiLanguageFromHeader((await headers()).get("accept-language")), fromCookie: false };
 });
+
+/** Settings → "Questions in the language I'm learning": this device's choice. */
+export const getTargetOnlyQuestions = cache(
+  async (): Promise<boolean> => (await cookies()).get(QUESTION_LANGUAGE_COOKIE)?.value === "target"
+);
 
 /** The translations for `language`; null for English. */
 export function dictionaryFor(language: UiLanguage): Dictionary | null {

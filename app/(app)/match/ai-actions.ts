@@ -8,7 +8,7 @@ import {
   type AskAiExplanationPayload,
 } from "@/lib/ai-explanations";
 import { generateGroqExplanation } from "@/lib/groq";
-import { getUiLanguage } from "@/lib/i18n-server";
+import { getTargetOnlyQuestions, getUiLanguage } from "@/lib/i18n-server";
 import { getOptionText, localizeQuestion } from "@/lib/resolve-match-questions";
 import { isMatchScoreState } from "@/lib/match-score-state";
 import { extractQuestionIds } from "@/lib/session-playlist";
@@ -41,6 +41,7 @@ type ExplainableQuestion = {
   correct_answer: CorrectAnswer;
   text_tr: QuestionTextTr | null;
   text_it: QuestionTextTr | null;
+  text_target: QuestionTextTr | null;
 };
 
 const ANSWER_LETTERS: readonly CorrectAnswer[] = ["A", "B", "C", "D"];
@@ -76,7 +77,7 @@ async function loadExplainableQuestion(
   questionId: string
 ): Promise<ExplainableQuestion | null> {
   const columns =
-    "id, language, category, question_text, option_a, option_b, option_c, option_d, correct_answer, text_tr, text_it";
+    "id, language, category, question_text, option_a, option_b, option_c, option_d, correct_answer, text_tr, text_it, text_target";
 
   for (const table of ["questions_active", "questions_flagged"]) {
     const { data } = await supabase
@@ -190,8 +191,8 @@ export async function askQuestionExplanation(
   }
 
   // Explained in the app language, cached per language.
-  const { language: uiLanguage } = await getUiLanguage();
-  const cacheKey = buildAiExplanationCacheKey(payload.questionId, selectedAnswer, uiLanguage);
+  const [{ language: uiLanguage }, targetOnly] = await Promise.all([getUiLanguage(), getTargetOnlyQuestions()]);
+  const cacheKey = buildAiExplanationCacheKey(payload.questionId, selectedAnswer, uiLanguage, targetOnly);
 
   const asksUsed = await countMatchAiAsks(user.id, payload.sessionId);
   const asksRemaining = Math.max(0, MAX_AI_ASKS_PER_MATCH - asksUsed);
@@ -259,7 +260,7 @@ export async function askQuestionExplanation(
   }
 
   // The texts the player read, so the explanation quotes the same options.
-  const shown = localizeQuestion(question, uiLanguage);
+  const shown = localizeQuestion(question, uiLanguage, targetOnly);
   const generated = await generateGroqExplanation({
     sessionId: payload.sessionId,
     questionId: question.id,
@@ -282,7 +283,7 @@ export async function askQuestionExplanation(
   // explanation of a key stays (players never write here).
   const { error: saveError } = await admin.from("question_ai_explanations").upsert(
     {
-      cache_key: buildAiExplanationCacheKey(question.id, selectedAnswer, uiLanguage),
+      cache_key: buildAiExplanationCacheKey(question.id, selectedAnswer, uiLanguage, targetOnly),
       question_id: question.id,
       selected_answer: selectedAnswer,
       explanation: generated.explanation,

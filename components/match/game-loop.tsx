@@ -26,7 +26,7 @@ import { ReportQuestionButton } from "@/components/match/report-question-button"
 import { SoundVolumeControl } from "@/components/sound-volume-control";
 import type { CorrectAnswer, PublicQuestion } from "@/types/database.types";
 import { cn } from "@/lib/utils";
-import { useT, useUiLanguage } from "@/components/ui-language-provider";
+import { useT, useTargetOnlyQuestions, useUiLanguage } from "@/components/ui-language-provider";
 import { getOptionText, localizeQuestion } from "@/lib/resolve-match-questions";
 
 type GameLoopProps = {
@@ -94,10 +94,11 @@ export function GameLoop({
     serverPlaylist,
   });
   const uiLanguage = useUiLanguage();
-  // Shown in the app language; the store keeps the bank's original.
+  const targetOnly = useTargetOnlyQuestions();
+  // Shown in the app language (or the one being learned); the store keeps the bank's original.
   const currentQuestion = useMemo(
-    () => playedQuestion && localizeQuestion(playedQuestion, uiLanguage),
-    [playedQuestion, uiLanguage]
+    () => playedQuestion && localizeQuestion(playedQuestion, uiLanguage, targetOnly),
+    [playedQuestion, uiLanguage, targetOnly]
   );
 
   // Keep review sticky against accidental Back into the lobby auto-search.

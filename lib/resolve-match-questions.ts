@@ -7,7 +7,7 @@ import type { CorrectAnswer, PublicQuestion } from "@/types/database.types";
  * column except correct_answer (the database grants nothing else).
  */
 export const PUBLIC_QUESTION_COLUMNS =
-  "id, language, level, category, question_text, option_a, option_b, option_c, option_d, random_float, text_tr, text_it";
+  "id, language, level, category, question_text, option_a, option_b, option_c, option_d, random_float, text_tr, text_it, text_target";
 
 /**
  * Load questions by id from the active pool and the flagged (quarantined)
@@ -43,11 +43,18 @@ export async function resolveQuestionsByIds(
 }
 
 /**
- * The question as the player reads it: Turkish or Italian texts where the bank
- * has them, English otherwise. Display only: speech and reports keep the original.
+ * The question as the player reads it: with `targetOnly`, its texts in the
+ * language being learned where the bank has them (English questions are
+ * written in English already); else Turkish or Italian texts where it has
+ * them, English otherwise. Display only: speech and reports keep the original.
  */
-export function localizeQuestion<Q extends Pick<PublicQuestion, "text_tr" | "text_it">>(question: Q, language: UiLanguage): Q {
-  const text = language === "tr" ? question.text_tr : language === "it" ? question.text_it : null;
+export function localizeQuestion<
+  Q extends Pick<PublicQuestion, "text_tr" | "text_it" | "text_target"> & { language?: string },
+>(question: Q, language: UiLanguage, targetOnly = false): Q {
+  if (targetOnly && question.language === "English") return question;
+  const text =
+    (targetOnly && question.text_target) ||
+    (language === "tr" ? question.text_tr : language === "it" ? question.text_it : null);
   return text ? { ...question, ...text } : question;
 }
 

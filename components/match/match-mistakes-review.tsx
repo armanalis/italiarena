@@ -14,7 +14,7 @@ import { ReportQuestionButton } from "@/components/match/report-question-button"
 import { MAX_AI_ASKS_PER_MATCH } from "@/lib/ai-explanations";
 import { formatCategoryLabel } from "@/lib/scoring";
 import { cn } from "@/lib/utils";
-import { useT, useUiLanguage } from "@/components/ui-language-provider";
+import { useT, useTargetOnlyQuestions, useUiLanguage } from "@/components/ui-language-provider";
 import { getOptionText, localizeQuestion } from "@/lib/resolve-match-questions";
 import type { QuestionCategory } from "@/types/database.types";
 
@@ -30,15 +30,16 @@ type CategoryFilter = "all" | QuestionCategory;
 /** Each round's texts in the app language, from the match's own copy of its question. */
 function useLocalizedRounds(rounds: MatchRoundReview[]) {
   const uiLanguage = useUiLanguage();
+  const targetOnly = useTargetOnlyQuestions();
   const playlist = useGameStore((state) => state.playlist);
   const tiebreaker = useGameStore((state) => state.tiebreakerQuestion);
   return useMemo(() => {
-    if (uiLanguage === "en") return rounds;
+    if (uiLanguage === "en" && !targetOnly) return rounds;
     const questions = new Map([...playlist, ...(tiebreaker ? [tiebreaker] : [])].map((q) => [q.id, q]));
     return rounds.map((round) => {
       const question = questions.get(round.questionId);
       if (!question) return round;
-      const shown = localizeQuestion(question, uiLanguage);
+      const shown = localizeQuestion(question, uiLanguage, targetOnly);
       if (shown === question) return round;
       return {
         ...round,
@@ -47,7 +48,7 @@ function useLocalizedRounds(rounds: MatchRoundReview[]) {
         selectedOptionText: round.selectedAnswer ? getOptionText(shown, round.selectedAnswer) : null,
       };
     });
-  }, [rounds, playlist, tiebreaker, uiLanguage]);
+  }, [rounds, playlist, tiebreaker, uiLanguage, targetOnly]);
 }
 
 function RoundReviewCard({

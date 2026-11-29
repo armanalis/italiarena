@@ -20,6 +20,10 @@ export const IT: Record<string, string> = {
   "Add a question": "Aggiungi una domanda",
   "Main": "Principale",
   "App language": "Lingua dell'app",
+  "Question language": "Lingua delle domande",
+  "Language I'm learning": "Lingua che sto imparando",
+  "Arena questions and their answers. A question not yet written in the language you are learning stays as it is.":
+    "Le domande dell'Arena e le loro risposte. Una domanda non ancora scritta nella lingua che stai imparando resta com'è.",
   "Menus, buttons and messages. The language you are learning stays the same.": "Menu, pulsanti e messaggi. La lingua che stai imparando resta la stessa.",
   "Could not change the language. Try again.": "Impossibile cambiare la lingua. Riprova.",
   "Playing as {name}": "Giochi come {name}",

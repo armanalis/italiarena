@@ -13,6 +13,8 @@ export const DEFAULT_UI_LANGUAGE: UiLanguage = "en";
 /** The device's choice; the account keeps a copy for new devices and reminders. */
 export const UI_LANGUAGE_COOKIE = "ui_lang";
 export const UI_LANGUAGE_MAX_AGE = 60 * 60 * 24 * 365;
+/** "target": Arena questions in the language being learned where the bank has that text (this device only). */
+export const QUESTION_LANGUAGE_COOKIE = "question_lang";
 /** Each language's name in itself, for the switch in Settings. */
 export const UI_LANGUAGE_NAMES: Record<UiLanguage, string> = { en: "English", tr: "Türkçe", it: "Italiano" };
 

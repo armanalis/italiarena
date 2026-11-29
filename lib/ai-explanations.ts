@@ -38,8 +38,10 @@ export type AskAiExplanationPayload = {
 export function buildAiExplanationCacheKey(
   questionId: string,
   selectedAnswer: CorrectAnswer | null,
-  uiLanguage: UiLanguage = "en"
+  uiLanguage: UiLanguage = "en",
+  /** Settings → questions in the language being learned: other option texts, its own entry. */
+  targetOnly = false
 ): string {
   // English keys predate the Turkish app and stay as they were.
-  return `${questionId}:${selectedAnswer ?? "none"}${uiLanguage === "en" ? "" : `:${uiLanguage}`}`;
+  return `${questionId}:${selectedAnswer ?? "none"}${uiLanguage === "en" ? "" : `:${uiLanguage}`}${targetOnly ? ":target" : ""}`;
 }
