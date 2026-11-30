@@ -1,14 +1,17 @@
 /**
  * The app's own language (menus, buttons, messages), not the language being
  * learned. Texts are written in English in the code and looked up in the
- * Turkish or Italian dictionary; a text missing there shows in English.
+ * dictionary of the app language (lib/i18n-<code>.ts); a text missing there shows in English.
  * Server: getT() in lib/i18n-server.ts. Client: useT() in components/ui-language-provider.tsx.
  * The dictionaries are not imported here: browsers get one from the layout
  * only when they use that language.
  */
 
-export const UI_LANGUAGES = ["en", "tr", "it"] as const;
-export type UiLanguage = (typeof UI_LANGUAGES)[number];
+/** Every app language the code knows. German and French are built but not offered yet (tmp/french-ui/PLAN.md). */
+export const ALL_UI_LANGUAGES = ["en", "tr", "it", "de", "fr"] as const;
+export type UiLanguage = (typeof ALL_UI_LANGUAGES)[number];
+/** The ones offered (Settings, cookie, browser): a language opens here once its content is translated. */
+export const UI_LANGUAGES: readonly UiLanguage[] = ["en", "tr", "it"];
 export const DEFAULT_UI_LANGUAGE: UiLanguage = "en";
 /** The device's choice; the account keeps a copy for new devices and reminders. */
 export const UI_LANGUAGE_COOKIE = "ui_lang";
@@ -16,7 +19,13 @@ export const UI_LANGUAGE_MAX_AGE = 60 * 60 * 24 * 365;
 /** "target": Arena questions in the language being learned where the bank has that text (this device only). */
 export const QUESTION_LANGUAGE_COOKIE = "question_lang";
 /** Each language's name in itself, for the switch in Settings. */
-export const UI_LANGUAGE_NAMES: Record<UiLanguage, string> = { en: "English", tr: "Türkçe", it: "Italiano" };
+export const UI_LANGUAGE_NAMES: Record<UiLanguage, string> = {
+  en: "English",
+  tr: "Türkçe",
+  it: "Italiano",
+  de: "Deutsch",
+  fr: "Français",
+};
 
 export function isUiLanguage(value: unknown): value is UiLanguage {
   return UI_LANGUAGES.includes(value as UiLanguage);
@@ -49,12 +58,12 @@ export function translator(dictionary: Dictionary | null): Translate {
   };
 }
 
-/** A text the database keeps in English, Turkish and Italian. The app language's text when it exists. */
+/** A text the database keeps in English plus each app language. The app language's text when it exists. */
 export function pickLocalized(
   language: UiLanguage,
   english: string,
-  localized: { tr?: string | null; it?: string | null }
+  localized: Partial<Record<Exclude<UiLanguage, "en">, string | null | undefined>>
 ): string {
-  const text = language === "tr" ? localized.tr : language === "it" ? localized.it : null;
+  const text = language === "en" ? null : localized[language];
   return text ? text : english;
 }

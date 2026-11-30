@@ -59,11 +59,38 @@ const TEXT = {
     tryAgain: "Riprova",
     back: "Torna all'Arena",
   },
+  de: {
+    updatingTitle: "Die App wird aktualisiert...",
+    updatingBody: "Während dieser Tab offen war, wurde eine neue Version veröffentlicht. Die neuesten Dateien werden geladen.",
+    reconnectingTitle: "Verbindung zur Arena wird wiederhergestellt...",
+    reconnectingBody: "Die Verbindung ist mitten im Spiel abgebrochen. Der lokale Stand wird geleert und deine Sitzung wiederhergestellt.",
+    retry: "Versuch",
+    errorTitle: "Etwas ist schiefgelaufen",
+    errorBody:
+      "Ein unerwarteter Fehler ist aufgetreten. Der Rückblick auf das Spiel bleibt in diesem Tab gespeichert, bis du ihn verlässt – tippe auf Zurück zur Arena, wenn du neu anfangen willst.",
+    reloadNow: "Jetzt neu laden",
+    tryAgain: "Erneut versuchen",
+    back: "Zurück zur Arena",
+  },
+  fr: {
+    updatingTitle: "Mise à jour de l'app...",
+    updatingBody: "Une nouvelle version a été publiée pendant que cet onglet était ouvert. Rechargement pour récupérer les derniers fichiers.",
+    reconnectingTitle: "Reconnexion à l'Arena...",
+    reconnectingBody: "La connexion a été coupée en pleine partie. Effacement de l'état local et restauration de ta session.",
+    retry: "Tentative",
+    errorTitle: "Une erreur s'est produite",
+    errorBody:
+      "Une erreur inattendue s'est produite. Le récapitulatif de la partie reste enregistré dans cet onglet jusqu'à ce que tu le quittes – utilise Retour à l'Arena pour tout recommencer.",
+    reloadNow: "Recharger maintenant",
+    tryAgain: "Réessayer",
+    back: "Retour à l'Arena",
+  },
 } as const;
 
 function cookieLanguage(): keyof typeof TEXT {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${UI_LANGUAGE_COOKIE}=(it|tr)(?:;|$)`));
-  return match?.[1] === "it" ? "it" : match?.[1] === "tr" ? "tr" : "en";
+  const match = document.cookie.match(new RegExp(`(?:^|; )${UI_LANGUAGE_COOKIE}=(it|tr|de|fr)(?:;|$)`));
+  const code = match?.[1];
+  return code === "it" || code === "tr" || code === "de" || code === "fr" ? code : "en";
 }
 
 type GlobalErrorProps = {

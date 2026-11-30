@@ -24,7 +24,13 @@ export const PRIVACY_POLICY_LAST_UPDATED_TR = "30 Kasım 2026";
 /** The notice in each language; Italian is the official one. */
 export const PRIVACY_LOCALES = ["it", "en", "tr"] as const;
 
-export function privacyHref(locale: PrivacyLocale) {
+/** The notice for an app language: German and French show the English one until theirs is written. */
+export function privacyLocaleFor(language: PrivacyLocale | "de" | "fr"): PrivacyLocale {
+  return language === "de" || language === "fr" ? "en" : language;
+}
+
+export function privacyHref(language: PrivacyLocale | "de" | "fr") {
+  const locale = privacyLocaleFor(language);
   return locale === "it" ? "/privacy" : `/privacy?lang=${locale}`;
 }
 

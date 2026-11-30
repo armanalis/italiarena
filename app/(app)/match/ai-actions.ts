@@ -41,6 +41,8 @@ type ExplainableQuestion = {
   correct_answer: CorrectAnswer;
   text_tr: QuestionTextTr | null;
   text_it: QuestionTextTr | null;
+  text_de: QuestionTextTr | null;
+  text_fr: QuestionTextTr | null;
   text_target: QuestionTextTr | null;
 };
 
@@ -77,7 +79,7 @@ async function loadExplainableQuestion(
   questionId: string
 ): Promise<ExplainableQuestion | null> {
   const columns =
-    "id, language, category, question_text, option_a, option_b, option_c, option_d, correct_answer, text_tr, text_it, text_target";
+    "id, language, category, question_text, option_a, option_b, option_c, option_d, correct_answer, text_tr, text_it, text_de, text_fr, text_target";
 
   for (const table of ["questions_active", "questions_flagged"]) {
     const { data } = await supabase

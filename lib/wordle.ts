@@ -86,6 +86,8 @@ export type WordleView = {
   meaningTr: string | null;
   /** The meaning in Italian (null before the ui_italian migration, or for a word without one). */
   meaningIt: string | null;
+  meaningDe?: string | null;
+  meaningFr?: string | null;
 };
 
 export type WordleArchiveDay = {
@@ -106,6 +108,8 @@ type WordleTurn = {
   meaningTr: string | null;
   /** The meaning in Italian (null before the ui_italian migration, or for a word without one). */
   meaningIt?: string | null;
+  meaningDe?: string | null;
+  meaningFr?: string | null;
   history: Record<string, WordleStatus> | null;
 };
 
@@ -132,6 +136,8 @@ export function toWordleView(
     meaning: turn.meaning,
     meaningTr: turn.meaningTr ?? null,
     meaningIt: turn.meaningIt ?? null,
+    meaningDe: turn.meaningDe ?? null,
+    meaningFr: turn.meaningFr ?? null,
   };
 }
 

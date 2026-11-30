@@ -8,6 +8,7 @@ import {
   PRIVACY_POLICY_LAST_UPDATED_ISO,
   getPrivacyCopy,
   privacyHref,
+  privacyLocaleFor,
   type PrivacyLocale,
 } from "@/lib/legal";
 import { cn } from "@/lib/utils";
@@ -171,12 +172,12 @@ export function PrivacyPolicyContent({
 
 type LegalFooterProps = {
   className?: string;
-  locale?: PrivacyLocale;
+  locale?: PrivacyLocale | "de" | "fr";
 };
 
 /** Standard privacy link shown on public auth pages: the notice in the page's language (English by default). */
 export function LegalFooter({ className, locale = "en" }: LegalFooterProps) {
-  const copy = getPrivacyCopy(locale);
+  const copy = getPrivacyCopy(privacyLocaleFor(locale));
 
   return (
     <p

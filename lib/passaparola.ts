@@ -80,7 +80,7 @@ export type PassaparolaView = {
   /** Empty until the clock starts. Older replies omit it. */
   mode?: WheelMode;
   /** Empty until the clock starts. */
-  clues: { letter: string; clue: string; clueTr?: string | null; clueIt?: string | null }[];
+  clues: { letter: string; clue: string; clueTr?: string | null; clueIt?: string | null; clueDe?: string | null; clueFr?: string | null }[];
   /** Letters not here are still to play. */
   marks: Record<string, PassaparolaMark>;
   /** What the player typed for each answered letter (games before 2026-10-13 have none). */

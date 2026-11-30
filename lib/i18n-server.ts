@@ -11,6 +11,8 @@ import {
   type Dictionary,
   type UiLanguage,
 } from "@/lib/i18n";
+import { DE } from "@/lib/i18n-de";
+import { FR } from "@/lib/i18n-fr";
 import { IT } from "@/lib/i18n-it";
 import { TR } from "@/lib/i18n-tr";
 import { createClient } from "@/utils/supabase/server";
@@ -45,6 +47,8 @@ export const getTargetOnlyQuestions = cache(
 export function dictionaryFor(language: UiLanguage): Dictionary | null {
   if (language === "tr") return TR;
   if (language === "it") return IT;
+  if (language === "de") return DE;
+  if (language === "fr") return FR;
   return null;
 }
 

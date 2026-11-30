@@ -67,6 +67,10 @@ export type QuestionActive = {
   text_tr?: QuestionTextTr | null;
   /** Italian texts, same shape as text_tr; a missing key (or none) stays English. */
   text_it?: QuestionTextTr | null;
+  /** German texts, same shape. */
+  text_de?: QuestionTextTr | null;
+  /** French texts, same shape. */
+  text_fr?: QuestionTextTr | null;
   /** Texts in the question's own language (Settings → questions in the language I'm learning), same shape. */
   text_target?: QuestionTextTr | null;
   /** Preposition-card rule id. Absent on quiz questions and article nouns. */

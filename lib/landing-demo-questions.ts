@@ -1050,8 +1050,11 @@ export function pickDemoQuestions(
     .map(({ answer, trap, distractors, ...question }) => {
       const options = shuffle([answer, trap, ...distractors]);
       const meaning = question.category === "Vocabulary" || question.category === "Idioms";
+      // German and French demos are not written yet: their options are the English ones.
       const optionLanguage: UiLanguage =
-        uiLanguage === "it" && !demoItalian(question.id, question.category) ? "en" : uiLanguage;
+        (uiLanguage === "it" && !demoItalian(question.id, question.category)) || uiLanguage === "de" || uiLanguage === "fr"
+          ? "en"
+          : uiLanguage;
       return {
         ...question,
         lang,

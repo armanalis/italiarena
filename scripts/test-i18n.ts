@@ -8,7 +8,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { buildAiExplanationCacheKey } from "../lib/ai-explanations";
 import { buildExplanationPrompt } from "../lib/groq";
-import { translator, uiLanguageFromHeader } from "../lib/i18n";
+import { translator, uiLanguageFromHeader, UI_LANGUAGES } from "../lib/i18n";
+import { DE } from "../lib/i18n-de";
+import { FR } from "../lib/i18n-fr";
 import { IT } from "../lib/i18n-it";
 import { TR } from "../lib/i18n-tr";
 import { getOptionText, localizeQuestion } from "../lib/resolve-match-questions";
@@ -124,6 +126,8 @@ check('every t("…") text in the app has its Turkish and its Italian', () => {
   ["app", "components", "lib"].forEach(walk);
   const missingTr = new Set<string>();
   const missingIt = new Set<string>();
+  const missingDe = new Set<string>();
+  const missingFr = new Set<string>();
   for (const file of files) {
     // Comments may show t("…") as an example: only code counts. (The [^:] keeps "https://…".)
     const code = readFileSync(file, "utf8")
@@ -133,10 +137,17 @@ check('every t("…") text in the app has its Turkish and its Italian', () => {
       const text = JSON.parse(`"${match[1]}"`) as string;
       if (!(text in TR)) missingTr.add(`${file}: ${text}`);
       if (!(text in IT)) missingIt.add(`${file}: ${text}`);
+      if (!(text in DE)) missingDe.add(`${file}: ${text}`);
+      if (!(text in FR)) missingFr.add(`${file}: ${text}`);
     }
   }
   assert.deepEqual([...missingTr], [], "add these to lib/i18n-tr.ts");
   assert.deepEqual([...missingIt], [], "add these to lib/i18n-it.ts");
+  // German and French must be complete only once they are offered.
+  for (const [code, missing] of [["de", missingDe], ["fr", missingFr]] as const) {
+    if (UI_LANGUAGES.includes(code)) assert.deepEqual([...missing], [], `add these to lib/i18n-${code}.ts`);
+    else if (missing.size) console.log(`  (${code}: ${missing.size} texts still to translate; not offered yet)`);
+  }
 });
 
 console.log(`\n${passed} i18n checks passed`);

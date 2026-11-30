@@ -45,7 +45,7 @@ export function hasIndefiniteGame(language: string): boolean {
 }
 
 /**
- * meaningTr / meaningIt: the meaning in that app language, null where the bank has none yet.
+ * meaningTr / meaningIt / meaningDe / meaningFr: the meaning in that app language, null where the bank has none yet.
  * A preposition card has no meaning: noun is the sentence (___ is the blank),
  * article is the right button, choices are its buttons, rule is a rule id.
  */
@@ -56,6 +56,8 @@ export type ArticleCard = {
   meaning: string | null;
   meaningTr?: string | null;
   meaningIt?: string | null;
+  meaningDe?: string | null;
+  meaningFr?: string | null;
   choices?: string[] | null;
   rule?: string | null;
 };
@@ -189,6 +191,8 @@ export type ArticleNoun = {
   meaning: string | null;
   meaning_tr?: string | null;
   meaning_it?: string | null;
+  meaning_de?: string | null;
+  meaning_fr?: string | null;
   kind?: SprintKind;
   choices?: string[] | null;
   rule?: string | null;
@@ -222,7 +226,7 @@ export function nounQuestion(noun: ArticleNoun, t: Translate = translator(null),
         ? noun.noun
         : t("Which article? {noun} ({meaning})", {
             noun: noun.noun,
-            meaning: pickLocalized(language, noun.meaning ?? "", { tr: noun.meaning_tr, it: noun.meaning_it }),
+            meaning: pickLocalized(language, noun.meaning ?? "", { tr: noun.meaning_tr, it: noun.meaning_it, de: noun.meaning_de, fr: noun.meaning_fr }),
           }),
     option_a: a,
     option_b: b,
