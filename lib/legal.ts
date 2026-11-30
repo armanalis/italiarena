@@ -16,10 +16,10 @@ export const SUPPORT_EMAIL = "support@italiarena.com";
 /** Privacy and data-protection requests (same inbox as general support). */
 export const PRIVACY_CONTACT_EMAIL = SUPPORT_EMAIL;
 
-export const PRIVACY_POLICY_LAST_UPDATED_ISO = "2026-11-14";
-export const PRIVACY_POLICY_LAST_UPDATED_IT = "14 novembre 2026";
-export const PRIVACY_POLICY_LAST_UPDATED_EN = "14 November 2026";
-export const PRIVACY_POLICY_LAST_UPDATED_TR = "14 Kasım 2026";
+export const PRIVACY_POLICY_LAST_UPDATED_ISO = "2026-11-30";
+export const PRIVACY_POLICY_LAST_UPDATED_IT = "30 novembre 2026";
+export const PRIVACY_POLICY_LAST_UPDATED_EN = "30 November 2026";
+export const PRIVACY_POLICY_LAST_UPDATED_TR = "30 Kasım 2026";
 
 /** The notice in each language; Italian is the official one. */
 export const PRIVACY_LOCALES = ["it", "en", "tr"] as const;
@@ -203,7 +203,7 @@ function buildItalianCopy(): PrivacyCopy {
       {
         title: "8. Natura del conferimento e conseguenze del rifiuto",
         body:
-          "Il conferimento di e-mail e password (o dell’account Google) e, per la modalità ospite, del livello di italiano è necessario per concludere il contratto e usare il servizio (art. 13, par. 2, lett. e, GDPR). Il rifiuto impedisce la creazione dell’account o l’accesso alle partite. Username personalizzato, segnalazioni, contributi, «Ask AI» e notifiche push sono facoltativi: non usarli non blocca le funzioni essenziali, ma limita le funzioni collegate. Le comunicazioni di servizio (verifica e-mail, reimpostazione password) sono necessarie all’account e non sono messaggi promozionali.",
+          "Il conferimento di e-mail e password (o dell’account Google) e, per la modalità ospite, del livello nella lingua da imparare è necessario per concludere il contratto e usare il servizio (art. 13, par. 2, lett. e, GDPR). Il rifiuto impedisce la creazione dell’account o l’accesso alle partite. Username personalizzato, segnalazioni, contributi, «Ask AI» e notifiche push sono facoltativi: non usarli non blocca le funzioni essenziali, ma limita le funzioni collegate. Le comunicazioni di servizio (verifica e-mail, reimpostazione password) sono necessarie all’account e non sono messaggi promozionali.",
       },
       {
         title: "9. Destinatari e responsabili del trattamento",
@@ -278,7 +278,7 @@ function buildItalianCopy(): PrivacyCopy {
             [
               "Cookie ui_lang",
               "Tecnico",
-              "Ricordare la lingua dell’interfaccia (inglese o turco), scelta nelle Impostazioni o, alla prima visita, dalla lingua del browser",
+              "Ricordare la lingua dell’interfaccia (inglese, turco o italiano), scelta nelle Impostazioni o, alla prima visita, dalla lingua del browser",
               "1 anno",
               "Prima parte",
             ],
@@ -344,7 +344,7 @@ function buildItalianCopy(): PrivacyCopy {
         body:
           "Italiarena usa sistemi di IA di terzi (modelli ospitati da Groq) in due casi, entrambi facoltativi e con sorveglianza umana, in linea con gli artt. 3 e 4 della L. 23 settembre 2025, n. 132 e con i principi di trasparenza del Regolamento (UE) 2024/1689:",
         items: [
-          "«Ask AI»: su richiesta esplicita, il testo della domanda, il testo della risposta corretta e quello della risposta selezionata sono inviati al fornitore per generare una spiegazione didattica nella lingua dell’interfaccia (inglese o turco). Non inviamo il nome, l’e-mail, l’elenco completo delle opzioni o altri dati di contatto nel prompt. L’utente può astenersi dal chiedere spiegazioni in qualsiasi momento.",
+          "«Ask AI»: su richiesta esplicita, il testo della domanda, il testo della risposta corretta e quello della risposta selezionata sono inviati al fornitore per generare una spiegazione didattica nella lingua dell’interfaccia (inglese, turco o italiano). Non inviamo il nome, l’e-mail, l’elenco completo delle opzioni o altri dati di contatto nel prompt. L’utente può astenersi dal chiedere spiegazioni in qualsiasi momento.",
           "Pre-controllo dei contributi: se si invia una domanda alla community, un modello di IA formula un parere non vincolante (ad esempio su lingua, livello QECR e categoria). Un amministratore umano decide se approvare o respingere. Non è una decisione basata unicamente su un trattamento automatizzato con effetti giuridici o analogamente significativi (art. 22 GDPR).",
           "I dati inviati all’IA non sono usati da Italiarena per addestrare modelli propri. Il fornitore li tratta secondo il proprio contratto e la propria informativa.",
           "L’accesso alle funzioni di IA è riservato a chi ha almeno 14 anni, come il resto del servizio. Per i minori di 14 anni occorrerebbe il consenso di chi esercita la responsabilità genitoriale (art. 2-quinquies Codice privacy e art. 4, comma 4, L. 132/2025); il servizio non è destinato a quella fascia di età.",
@@ -353,7 +353,7 @@ function buildItalianCopy(): PrivacyCopy {
       {
         title: "14. Processi decisionali automatizzati e profilazione",
         body:
-          "Non compiamo decisioni automatizzate che producano effetti giuridici o incidano in modo analogamente significativo sull’interessato ai sensi dell’art. 22 GDPR. L’abbinamento degli avversari si basa sul livello di italiano dichiarato, al solo fine di organizzare partite equilibrate, senza profilazione commerciale e senza vendita di dati a terzi per marketing.",
+          "Non compiamo decisioni automatizzate che producano effetti giuridici o incidano in modo analogamente significativo sull’interessato ai sensi dell’art. 22 GDPR. L’abbinamento degli avversari si basa sul livello dichiarato nella lingua giocata, al solo fine di organizzare partite equilibrate, senza profilazione commerciale e senza vendita di dati a terzi per marketing.",
       },
       {
         title: "15. Misure di sicurezza",
@@ -511,7 +511,7 @@ function buildEnglishCopy(): PrivacyCopy {
       {
         title: "8. Whether data is required and consequences of refusal",
         body:
-          "Providing email and password (or a Google account) and, in guest mode, Italian proficiency level is necessary to enter into the contract and use the service (Article 13(2)(e) GDPR). Refusal prevents account creation or access to matches. A custom username, reports, community submissions, «Ask AI», and push notifications are optional; not using them does not block core play, but limits the related features. Service messages (email verification, password reset) are required to operate the account and are not promotional.",
+          "Providing email and password (or a Google account) and, in guest mode, proficiency level in the language you learn is necessary to enter into the contract and use the service (Article 13(2)(e) GDPR). Refusal prevents account creation or access to matches. A custom username, reports, community submissions, «Ask AI», and push notifications are optional; not using them does not block core play, but limits the related features. Service messages (email verification, password reset) are required to operate the account and are not promotional.",
       },
       {
         title: "9. Recipients and processors",
@@ -580,7 +580,7 @@ function buildEnglishCopy(): PrivacyCopy {
             [
               "ui_lang cookie",
               "Technical",
-              "Remember the interface language (English or Turkish), chosen in Settings or, on a first visit, taken from the browser's language",
+              "Remember the interface language (English, Turkish or Italian), chosen in Settings or, on a first visit, taken from the browser's language",
               "1 year",
               "First party",
             ],
@@ -646,7 +646,7 @@ function buildEnglishCopy(): PrivacyCopy {
         body:
           "Italiarena uses third-party AI systems (models hosted by Groq) in two optional cases, both with human oversight, in line with Articles 3 and 4 of Italian Law no. 132 of 23 September 2025 and the transparency principles of Regulation (EU) 2024/1689:",
         items: [
-          "«Ask AI»: on an explicit request, the question text, the correct option text, and the selected option text are sent to the provider to generate an educational explanation in the app’s interface language (English or Turkish). We do not send your name, email, the full option list, or other contact details in the prompt. You can simply not request explanations.",
+          "«Ask AI»: on an explicit request, the question text, the correct option text, and the selected option text are sent to the provider to generate an educational explanation in the app’s interface language (English, Turkish or Italian). We do not send your name, email, the full option list, or other contact details in the prompt. You can simply not request explanations.",
           "Submission pre-check: if you submit a community question, an AI model gives a non-binding opinion (for example on language, CEFR level, and category). A human administrator decides whether to approve or reject. This is not solely automated decision-making with legal or similarly significant effects (Article 22 GDPR).",
           "Italiarena does not use AI-sent data to train its own models. The provider processes the data under its contract and privacy notice.",
           "AI features, like the rest of the service, are for users aged 14 and over. Under-14s would need consent from the holder of parental responsibility (Article 2-quinquies Codice privacy and Article 4(4) of Law 132/2025); the service is not intended for that age group.",
@@ -655,7 +655,7 @@ function buildEnglishCopy(): PrivacyCopy {
       {
         title: "14. Automated decision-making and profiling",
         body:
-          "We do not carry out automated decision-making that produces legal effects or similarly significantly affects you under Article 22 GDPR. Matchmaking is based on declared Italian proficiency solely to organise fair matches, without commercial profiling. We do not sell or share personal data with third parties for marketing.",
+          "We do not carry out automated decision-making that produces legal effects or similarly significantly affects you under Article 22 GDPR. Matchmaking is based on the declared level in the language being played solely to organise fair matches, without commercial profiling. We do not sell or share personal data with third parties for marketing.",
       },
       {
         title: "15. Security measures",
@@ -761,7 +761,7 @@ function buildTurkishCopy(): PrivacyCopy {
           "Kimlik ve iletişim verileri: e-posta adresi, karma (hash) hâlindeki parola (kimlik doğrulama sağlayıcımız tarafından işlenir), görünen ad (kullanıcı adı), iç rol (kullanıcı ya da yönetici) ve e-posta doğrulama durumu.",
           "Google ile giriş (yalnızca siz seçerseniz): Google'ın kimlik doğrulama sırasında gönderdiği Google hesap kimliği, ad ve e-posta.",
           "Misafir modu: otomatik oluşturulan bir görünen ad ve misafir kimlik doğrulaması kullanılıyorsa gerçek olmayan teknik bir e-posta (guest-…@guest.local). Misafirler sıralamada görünmez ve topluluk sorusu gönderemez.",
-          "Öğrenme profili: hedef dil (İngilizce, İtalyanca, Almanca, İspanyolca ya da Danca), her dil için yeterlik seviyesi (CEFR), ses ve titreşim tercihleri ve uygulama arayüzünün dili (İngilizce ya da Türkçe).",
+          "Öğrenme profili: hedef dil (İngilizce, İtalyanca, Almanca, İspanyolca ya da Danca), her dil için yeterlik seviyesi (CEFR), ses ve titreşim tercihleri ve uygulama arayüzünün dili (İngilizce, Türkçe ya da İtalyanca).",
           "Oyun verileri: istatistikler, görülen sorular, maç geçmişi, puanlar, sonuç (galibiyet/mağlubiyet/beraberlik), rakip türü, günlük Wordle, Kelime Çarkı ve artikel Sprint sonuçları, tekrar tarihleriyle birlikte hatalar ve devam eden oturumdaki cevaplar ve puanlar.",
           "Hayalet maçlar: tamamlanmış bir maçın cevapları otomatik bir rakip için yeniden kullanılabilir. Arayüz, asıl kullanıcının adını değil genel bir ad («Ghost Opponent») gösterir.",
           "Sıralama: kayıtlı hesaplar için görünen ad ve PvP sonuçları (maçlar, galibiyetler, kazanma oranı, puanlar) diğer giriş yapmış kullanıcılara görünür.",
@@ -812,7 +812,7 @@ function buildTurkishCopy(): PrivacyCopy {
       {
         title: "8. Verilerin zorunlu olup olmadığı ve vermemenin sonuçları",
         body:
-          "E-posta ve parola (ya da bir Google hesabı) ve misafir modunda İtalyanca yeterlik seviyesi, sözleşmenin kurulması ve hizmetin kullanılması için gereklidir (GDPR m. 13(2)(e)). Bunları vermemek hesap oluşturmayı ya da maçlara erişimi engeller. Özel bir kullanıcı adı, bildirimler, topluluk gönderimleri, «Ask AI» ve anlık bildirimler isteğe bağlıdır; bunları kullanmamak temel oyunu engellemez ama ilgili özellikleri sınırlar. Hizmet mesajları (e-posta doğrulama, parola sıfırlama) hesabın işleyişi için gereklidir ve tanıtım amaçlı değildir.",
+          "E-posta ve parola (ya da bir Google hesabı) ve misafir modunda öğrenilen dildeki yeterlik seviyesi, sözleşmenin kurulması ve hizmetin kullanılması için gereklidir (GDPR m. 13(2)(e)). Bunları vermemek hesap oluşturmayı ya da maçlara erişimi engeller. Özel bir kullanıcı adı, bildirimler, topluluk gönderimleri, «Ask AI» ve anlık bildirimler isteğe bağlıdır; bunları kullanmamak temel oyunu engellemez ama ilgili özellikleri sınırlar. Hizmet mesajları (e-posta doğrulama, parola sıfırlama) hesabın işleyişi için gereklidir ve tanıtım amaçlı değildir.",
       },
       {
         title: "9. Alıcılar ve veri işleyenler",
@@ -881,7 +881,7 @@ function buildTurkishCopy(): PrivacyCopy {
             [
               "ui_lang çerezi",
               "Teknik",
-              "Ayarlar'da seçilen ya da ilk ziyarette tarayıcının dilinden alınan arayüz dilini (İngilizce ya da Türkçe) hatırlamak",
+              "Ayarlar'da seçilen ya da ilk ziyarette tarayıcının dilinden alınan arayüz dilini (İngilizce, Türkçe ya da İtalyanca) hatırlamak",
               "1 yıl",
               "Birinci taraf",
             ],
@@ -947,7 +947,7 @@ function buildTurkishCopy(): PrivacyCopy {
         body:
           "Italiarena, 23 Eylül 2025 tarihli ve 132 sayılı İtalyan Kanunu'nun 3 ve 4. maddeleri ile 2024/1689 sayılı (AB) Tüzüğün şeffaflık ilkelerine uygun olarak, üçüncü taraf yapay zekâ sistemlerini (Groq'ta barındırılan modeller) iki isteğe bağlı durumda ve her ikisinde de insan gözetimiyle kullanır:",
         items: [
-          "«Ask AI»: açık bir talep üzerine soru metni, doğru şıkkın metni ve seçilen şıkkın metni, uygulamanın arayüz dilinde (İngilizce ya da Türkçe) eğitici bir açıklama üretmek için sağlayıcıya gönderilir. İsminizi, e-postanızı, şıkların tam listesini ya da başka iletişim bilgilerini isteme koymayız. Açıklama talep etmemeyi seçebilirsiniz.",
+          "«Ask AI»: açık bir talep üzerine soru metni, doğru şıkkın metni ve seçilen şıkkın metni, uygulamanın arayüz dilinde (İngilizce, Türkçe ya da İtalyanca) eğitici bir açıklama üretmek için sağlayıcıya gönderilir. İsminizi, e-postanızı, şıkların tam listesini ya da başka iletişim bilgilerini isteme koymayız. Açıklama talep etmemeyi seçebilirsiniz.",
           "Gönderim ön kontrolü: bir topluluk sorusu gönderirseniz bir yapay zekâ modeli bağlayıcı olmayan bir görüş verir (örneğin dil, CEFR seviyesi ve kategori hakkında). Onaylama ya da reddetme kararını insan bir yönetici verir. Bu, hukuki ya da benzer ölçüde önemli etkileri olan tamamen otomatik bir karar verme değildir (GDPR m. 22).",
           "Italiarena, yapay zekâya gönderilen verileri kendi modellerini eğitmek için kullanmaz. Sağlayıcı verileri kendi sözleşmesi ve aydınlatma metni kapsamında işler.",
           "Yapay zekâ özellikleri, hizmetin geri kalanı gibi 14 yaş ve üzerindeki kullanıcılar içindir. 14 yaşından küçükler için velayet sahibinin rızası gerekir (Codice privacy m. 2-quinquies ve 132/2025 sayılı Kanun m. 4(4)); hizmet bu yaş grubuna yönelik değildir.",
