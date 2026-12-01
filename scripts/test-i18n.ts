@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { buildAiExplanationCacheKey } from "../lib/ai-explanations";
 import { buildExplanationPrompt } from "../lib/groq";
-import { translator, uiLanguageFromHeader, UI_LANGUAGES } from "../lib/i18n";
+import { translator, uiLanguageFromHeader } from "../lib/i18n";
 import { DE } from "../lib/i18n-de";
 import { FR } from "../lib/i18n-fr";
 import { IT } from "../lib/i18n-it";
@@ -27,10 +27,11 @@ check("the browser's language: the first supported one by weight, else English",
   assert.equal(uiLanguageFromHeader("tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7"), "tr");
   assert.equal(uiLanguageFromHeader("it-IT,it;q=0.9,en;q=0.8"), "it");
   assert.equal(uiLanguageFromHeader("en-US,en;q=0.9,tr;q=0.8"), "en");
-  assert.equal(uiLanguageFromHeader("de-DE,de;q=0.9,tr;q=0.5"), "tr", "German is not an app language: the next one is");
-  assert.equal(uiLanguageFromHeader("de-DE,de;q=0.9,it;q=0.8,en;q=0.7"), "it");
+  assert.equal(uiLanguageFromHeader("de-DE,de;q=0.9,tr;q=0.5"), "de");
+  assert.equal(uiLanguageFromHeader("es-ES,es;q=0.9,it;q=0.8,en;q=0.7"), "it", "Spanish is not an app language: the next one is");
   assert.equal(uiLanguageFromHeader("en;q=0.4,tr;q=0.6"), "tr", "by weight, not by order");
-  assert.equal(uiLanguageFromHeader("fr-FR"), "en");
+  assert.equal(uiLanguageFromHeader("fr-FR"), "fr");
+  assert.equal(uiLanguageFromHeader("da-DK"), "en");
   assert.equal(uiLanguageFromHeader("tr;q=0"), "en", "q=0 means not wanted");
   assert.equal(uiLanguageFromHeader("it;q=0"), "en", "q=0 means not wanted");
   assert.equal(uiLanguageFromHeader(""), "en");
@@ -143,11 +144,8 @@ check('every t("…") text in the app has its Turkish and its Italian', () => {
   }
   assert.deepEqual([...missingTr], [], "add these to lib/i18n-tr.ts");
   assert.deepEqual([...missingIt], [], "add these to lib/i18n-it.ts");
-  // German and French must be complete only once they are offered.
-  for (const [code, missing] of [["de", missingDe], ["fr", missingFr]] as const) {
-    if (UI_LANGUAGES.includes(code)) assert.deepEqual([...missing], [], `add these to lib/i18n-${code}.ts`);
-    else if (missing.size) console.log(`  (${code}: ${missing.size} texts still to translate; not offered yet)`);
-  }
+  assert.deepEqual([...missingDe], [], "add these to lib/i18n-de.ts (tmp/ui-defr/build_i18n.py de)");
+  assert.deepEqual([...missingFr], [], "add these to lib/i18n-fr.ts (tmp/ui-defr/build_i18n.py fr)");
 });
 
 console.log(`\n${passed} i18n checks passed`);

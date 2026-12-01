@@ -2,7 +2,7 @@
  * German for every English text the app shows through t(). Keys are the
  * English texts exactly as written in the code; {name} parts are filled in.
  * Written by tmp/ui-defr/build_i18n.py de: new texts are added there, not here.
- * Offered once lib/i18n.ts UI_LANGUAGES lists it (after its content glosses are translated).
+ * Offered in Settings (lib/i18n.ts UI_LANGUAGES).
  */
 export const DE: Record<string, string> = {
   "Arena": "Arena",
