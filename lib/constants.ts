@@ -2,7 +2,7 @@
  * Languages the app teaches, stored by these names in users.target_language and
  * every `language` column. KEEP IN SYNC with the language checks in the database.
  */
-export const TARGET_LANGUAGES = ["Italian", "German", "English", "Spanish", "Danish"] as const;
+export const TARGET_LANGUAGES = ["Italian", "German", "English", "Spanish", "Danish", "French"] as const;
 /** Rows and players from before German existed are Italian. */
 export const DEFAULT_LANGUAGE = "Italian" satisfies (typeof TARGET_LANGUAGES)[number];
 
@@ -15,6 +15,7 @@ export const LANGUAGE_META = {
   English: { code: "en", label: "English" },
   Spanish: { code: "es", label: "Español" },
   Danish: { code: "da", label: "Dansk" },
+  French: { code: "fr", label: "Français" },
 } as const satisfies Record<TargetLanguage, { code: string; label: string }>;
 
 export function isTargetLanguage(value: unknown): value is TargetLanguage {

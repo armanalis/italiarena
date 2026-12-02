@@ -25,6 +25,7 @@ export const ARTICLE_GAME_NAME = {
   Italian: "il·lo·la",
   Spanish: "el·la",
   Danish: "en·et",
+  French: "le·la",
 } as const;
 
 export type ArticleLanguage = keyof typeof ARTICLE_GAME_NAME;
@@ -67,6 +68,7 @@ const ITALIAN = ["il", "lo", "la", "l'"];
 const ITALIAN_PLURAL = ["i", "gli", "le"];
 const SPANISH = ["el", "la"];
 const DANISH = ["en", "et"];
+const FRENCH = ["le", "la"];
 
 /** Every article of a language, in button order (Stats lists accuracy per article). */
 export const ALL_ARTICLES: Record<ArticleLanguage, readonly string[]> = {
@@ -74,6 +76,7 @@ export const ALL_ARTICLES: Record<ArticleLanguage, readonly string[]> = {
   Italian: [...ITALIAN, ...ITALIAN_PLURAL],
   Spanish: SPANISH,
   Danish: DANISH,
+  French: FRENCH,
 };
 
 /** A card's buttons, in order (A, B, C, D in Mistakes). KEEP IN SYNC with article_choices. */
@@ -81,6 +84,7 @@ export function articleChoices(language: ArticleLanguage, article: string): read
   if (language === "German") return GERMAN;
   if (language === "Spanish") return SPANISH;
   if (language === "Danish") return DANISH;
+  if (language === "French") return FRENCH;
   return ITALIAN_PLURAL.includes(article) ? ITALIAN_PLURAL : ITALIAN;
 }
 

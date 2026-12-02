@@ -22,12 +22,13 @@ async function joinByCode(code: string) {
     : { error: "No open duel has this code. Check it, or ask for a new one." };
 }
 
-/** One hard-mode example. Spanish accepts el/la/los/las/un/una; Danish en/et. */
+/** One hard-mode example. Spanish accepts el/la/los/las/un/una; Danish en/et; French le/la/l'/les/un/une. */
 const PICTURE_EXAMPLES: Record<ArticleLanguage, [string, string]> = {
   German: ["das Brot", "Brot"],
   Italian: ["il pane", "pane"],
   Spanish: ["el pan", "pan"],
   Danish: ["et æble", "æble"],
+  French: ["le pain", "pain"],
 };
 
 const chip = (active: boolean) =>

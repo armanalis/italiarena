@@ -8,7 +8,7 @@ import { addDays } from "@/lib/wordle";
  * The wheel's letters. Italian: J, K, W, X and Y only appear in foreign words.
  * German: too few words start with Q, X or Y; Ä, Ö and Ü count as A, O and U.
  * English: too few words start with X.
- * Spanish: no K, W, X or Ñ (ñ counts as N). Danish: no C, Q, W, X, Y or Z.
+ * Spanish: no K, W, X or Ñ (ñ counts as N). Danish: no C, Q, W, X, Y or Z. French: no K, W, X or Y.
  * KEEP IN SYNC with the letter check in the passaparola database functions.
  */
 export const PASSAPAROLA_LETTERS: Record<TargetLanguage, string[]> = {
@@ -17,6 +17,7 @@ export const PASSAPAROLA_LETTERS: Record<TargetLanguage, string[]> = {
   English: [..."ABCDEFGHIJKLMNOPQRSTUVWYZ"],
   Spanish: [..."ABCDEFGHIJLMNOPQRSTUVYZ"],
   Danish: [..."ABDEFGHIJKLMNOPRSTUVÆØÅ"],
+  French: [..."ABCDEFGHIJLMNOPQRSTUVZ"],
 };
 
 /**
@@ -31,6 +32,7 @@ const PASS_WORD: Record<TargetLanguage, string> = {
   English: "skip",
   Spanish: "paso",
   Danish: "videre",
+  French: "passe",
 };
 
 const FINISH_WORD: Record<TargetLanguage, string> = {
@@ -39,6 +41,7 @@ const FINISH_WORD: Record<TargetLanguage, string> = {
   English: "stop",
   Spanish: "basta",
   Danish: "stop",
+  French: "stop",
 };
 
 export function passWord(language: TargetLanguage): string {
@@ -178,7 +181,7 @@ export function nextLetter(
  * Whether what is typed can still become an answer for `letter` (every answer
  * starts with its letter) or one of the two command words.
  * KEEP IN SYNC with passaparola_normalize: Spanish áéíóúüñ → aeiouun;
- * Danish æ = ae, ø = oe, å = aa. A short prefix of a digraph still fits
+ * Danish æ = ae, ø = oe, å = aa; French accents off, œ = oe, and l' before a vowel. A short prefix of a digraph still fits
  * ("a" on A, Æ and Å) until the word decides ("abe" is A, "aeble" is Æ).
  */
 export function fitsLetter(typed: string, letter: string, language: TargetLanguage = "English"): boolean {
@@ -200,8 +203,12 @@ function leadingArticleRest(folded: string, language: TargetLanguage): string | 
       ? ["el", "la", "los", "las", "un", "una"]
       : language === "Danish"
         ? ["en", "et", "at", "den", "det"]
-        : null;
+        : language === "French"
+          ? ["le", "la", "les", "un", "une", "des", "du"]
+          : null;
   if (!articles) return null;
+  // French elides the article before a vowel: "l'arbre" is A.
+  if (language === "French" && folded.startsWith("l'")) return folded.slice(2);
   for (const article of articles) {
     const prefix = `${article} `;
     if (prefix.startsWith(folded)) return "";
@@ -210,7 +217,7 @@ function leadingArticleRest(folded: string, language: TargetLanguage): string | 
   return null;
 }
 
-/** Spanish accents and ñ, Danish æ/ø/å, and the NFD fold German and Italian already use. */
+/** Spanish accents and ñ, Danish æ/ø/å, French œ/æ and ’, and the NFD fold German and Italian already use. */
 function foldForLetter(word: string, language: TargetLanguage): string {
   if (language === "Spanish") {
     const composed = word.normalize("NFC");
@@ -220,6 +227,7 @@ function foldForLetter(word: string, language: TargetLanguage): string {
     }).join("");
   }
   if (language === "Danish") return word.replace(/æ/g, "ae").replace(/ø/g, "oe").replace(/å/g, "aa");
+  if (language === "French") word = word.replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/’/g, "'");
   return word.normalize("NFD").replace(/\p{M}/gu, "");
 }
 

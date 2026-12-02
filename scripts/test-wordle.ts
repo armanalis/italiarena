@@ -51,7 +51,8 @@ check("a shared German result names the language and links to the German puzzle"
   assert.match(text, /^Italiarena Wordle #2 · German · B1 · 1\/6/);
   assert.match(text, /\/wordle\?lang=de&level=B1&day=2026-10-11$/);
   assert.equal(languageFromCode("de"), "German");
-  assert.equal(languageFromCode("fr"), undefined);
+  assert.equal(languageFromCode("fr"), "French");
+  assert.equal(languageFromCode("sv"), undefined);
 });
 
 check("keyboard keeps the best mark per letter", () => {

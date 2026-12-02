@@ -7,6 +7,7 @@ export const PREPOSITION_GAME_NAME = {
   German: "in·an·auf",
   Spanish: "a·de·en",
   Danish: "i·på·til",
+  French: "à·de·en",
 } as const satisfies Record<TargetLanguage, string>;
 
 /** KEEP IN SYNC with article_sprint_ms('preposition') in the database. */
@@ -119,4 +120,24 @@ export const PREPOSITION_RULES: Record<string, string> = {
   "de-noun": "noun + its own preposition: Angst vor, Lust auf, Interesse an, Antwort auf, Mangel an",
   "de-phrase": "a fixed phrase: learn it whole (zum Beispiel, auf jeden Fall, im Moment, in Kraft, außer Betrieb)",
   "de-formal": "a formal preposition, mostly with the genitive: aufgrund, anhand, infolge, mangels, kraft, ungeachtet; with the dative: gemäß, entgegen, zufolge, dank",
+  "fr-a-place": "à: a town, or a place you are at or go to; à + le = au, à + les = aux (à Paris, au cinéma, à la gare, aux toilettes)",
+  "fr-country": "countries: en + a feminine country or one starting with a vowel, au + a masculine one, aux + a plural one (en France, en Iran, au Canada, aux Pays-Bas)",
+  "fr-dans": "dans: inside something, with an article (dans la boîte, dans le train, dans ma chambre); en with no article (en ville, en classe)",
+  "fr-chez": "chez + a person, or their home, shop or practice (chez moi, chez Paul, chez le dentiste)",
+  "fr-de": "de: where from, whose, what it holds or what it is about; de + le = du, de + les = des (de Lyon, le vélo de Léa, un verre d'eau, la fin du film)",
+  "fr-position": "position: sur, sous, devant, derrière, entre, contre; with de: à côté de, en face de, près de, loin de, au-dessus de",
+  "fr-time": "time: à + clock time (à huit heures); en + month, year or season (en mai, en 2020, en été), but au printemps; le lundi = every Monday",
+  "fr-time-span": "pendant: for, during; depuis: since or for, still going on; il y a: ago; dans: in, from now; en: how long it takes (en deux heures)",
+  "fr-transport": "en + transport you get into (en voiture, en train, en avion); à + what you ride, and on foot (à vélo, à cheval, à pied)",
+  "fr-avec-sans": "avec: with someone or something; sans: without (avec mes amis, un café sans sucre)",
+  "fr-pour": "pour: who it is for, a purpose, a destination or a planned length (pour toi, pour apprendre, le train pour Lyon, pour une semaine)",
+  "fr-par": "par: through, who did it in the passive, per, or a means (par la fenêtre, écrit par Hugo, deux fois par jour, par e-mail)",
+  "fr-a-de-noun": "noun + à: what it is for or what it has (une tasse à café, une glace à la fraise); + de or en: what it holds or is made of (une tasse de café, une table en bois)",
+  "fr-verb": "verb + its own preposition: penser à, jouer à (a game) / jouer de (an instrument), parler de, avoir besoin de, compter sur, croire en",
+  "fr-verb-inf": "verb + à or de + infinitive: commencer à, apprendre à, réussir à, aider à; décider de, essayer de, oublier de, arrêter de",
+  "fr-adjective": "adjective + its own preposition: content de, fier de, prêt à, facile à, fort en, gentil avec, fâché contre",
+  "fr-noun": "noun + its own preposition: envie de, peur de, besoin de, une réponse à, un goût pour, la confiance en",
+  "fr-phrase": "a fixed phrase: learn it whole (à pied, en retard, à l'heure, en vacances, par cœur, à mon avis, par exemple, en panne)",
+  "fr-formal": "a formal preposition or phrase (grâce à, à cause de, au lieu de, malgré, selon, faute de, en raison de, quant à, à l'égard de)",
+  "fr-vers": "vers: towards, or around a time (vers la gare, vers midi); envers: towards a person, in feelings (poli envers); contre: against",
 };

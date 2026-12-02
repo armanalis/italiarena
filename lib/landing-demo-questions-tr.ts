@@ -111,4 +111,17 @@ export const DEMO_TR: Readonly<Record<string, DemoTurkish>> = {
   "da-i01": { hint: "Kelimesi kelimesine “Ayakkabıcı çırakları yağıyor.” Ne anlama gelir?", answer: "Bardaktan boşanırcasına yağıyor.", trap: "Ayakkabıcılar grevde.", distractors: ["Biraz rüzgârlı.", "Güneş parlıyor."] },
   "da-i02": { hint: "Kelimesi kelimesine “Kulağının arkasında bir tilki var.” Ne anlama gelir?", answer: "Çok kurnaz.", trap: "Evcil bir tilkisi var.", distractors: ["Sağır.", "Şapka takıyor."] },
   "da-i03": { hint: "İngilizcedeki “hold on” değil. Ne anlama gelir?", answer: "Kes şunu!", trap: "Bekle!", distractors: ["Acele et!", "Buraya gel!"] },
+  // French
+  "fr-g01": { hint: "Dün sinemaya gittik." },
+  "fr-g02": { hint: "Bu güzel bir ev." },
+  "fr-g03": { hint: "Sabırlı olman gerekiyor." },
+  "fr-f01": { hint: "Susadım: bir bardak su istiyorum." },
+  "fr-f02": { hint: "Kanada'da yaşıyorum." },
+  "fr-f03": { hint: "İki yıldır Fransızca öğreniyorum." },
+  "fr-v01": { hint: MEANING, answer: "kitapçı", trap: "kütüphane", distractors: ["fırın", "banka"] },
+  "fr-v02": { hint: MEANING, answer: "kalmak", trap: "dinlenmek", distractors: ["durmak", "dönmek"] },
+  "fr-v03": { hint: MEANING, answer: "şu anda", trap: "aslında", distractors: ["sonunda", "genellikle"] },
+  "fr-i01": { hint: "Kelimesi kelimesine “İp yağıyor.” Ne anlama gelir?", answer: "Bardaktan boşanırcasına yağıyor.", trap: "Biraz yağmur yağıyor.", distractors: ["Çok rüzgârlı.", "Güneş açtı."] },
+  "fr-i02": { hint: "Kelimesi kelimesine “Elinde bir kıl var.” Ne anlama gelir?", answer: "Çok tembel.", trap: "Eli kıllı.", distractors: ["Çok güçlü.", "Çok zeki."] },
+  "fr-i03": { hint: "Kelimesi kelimesine “İçilecek deniz değil.” Ne anlama gelir?", answer: "O kadar da zor değil.", trap: "Deniz suyu içme.", distractors: ["Çok uzakta.", "Çok tuzlu."] },
 };

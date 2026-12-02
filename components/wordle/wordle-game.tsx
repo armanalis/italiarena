@@ -25,13 +25,14 @@ import {
 } from "@/lib/wordle";
 import { createClient } from "@/utils/supabase/client";
 
-/** On-screen keys, and the only letters a physical keyboard may type. German is QWERTZ with its umlauts. Spanish and Danish are QWERTY plus ñ, or æ ø å. Words are stored without accents. */
+/** On-screen keys, and the only letters a physical keyboard may type. German is QWERTZ with its umlauts. Spanish and Danish are QWERTY plus ñ, or æ ø å; French is AZERTY. Words are stored without accents. */
 const KEY_ROWS: Record<TargetLanguage, string[]> = {
   Italian: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
   German: ["qwertzuiopü", "asdfghjklöä", "yxcvbnm"],
   English: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
   Spanish: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
   Danish: ["qwertyuiopå", "asdfghjklæø", "zxcvbnm"],
+  French: ["azertyuiop", "qsdfghjklm", "wxcvbn"],
 };
 
 function isLetter(language: TargetLanguage, key: string) {

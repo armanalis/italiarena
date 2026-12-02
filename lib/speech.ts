@@ -12,6 +12,7 @@ const HOME_VOICE: Record<TargetLanguage, string> = {
   English: "en-us",
   Spanish: "es-es",
   Danish: "da-dk",
+  French: "fr-fr",
 };
 
 /** The voice for this language: its home region first (it-IT, de-DE, en-US), then any other. */

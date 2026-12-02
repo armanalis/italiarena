@@ -60,4 +60,17 @@ export const DEMO_IT: Readonly<Record<string, DemoItalian>> = {
   "da-i01": { hint: "Alla lettera: “Piovono ragazzi del calzolaio.” Che cosa significa?", answer: "Piove a catinelle.", trap: "I calzolai sono in sciopero.", distractors: ["C'è un po' di vento.", "Splende il sole."] },
   "da-i02": { hint: "Alla lettera: “Ha una volpe dietro l'orecchio.” Che cosa significa?", answer: "È furbo.", trap: "Ha una volpe come animale.", distractors: ["È sordo.", "Porta un cappello."] },
   "da-i03": { hint: "Non è “hold on”. Che cosa significa?", answer: "Smettila!", trap: "Aspetta!", distractors: ["Sbrigati!", "Vieni qui!"] },
+  // French
+  "fr-g01": { hint: "Ieri siamo andati al cinema." },
+  "fr-g02": { hint: "È una bella casa." },
+  "fr-g03": { hint: "Devi avere pazienza." },
+  "fr-f01": { hint: "Ho sete: vorrei un bicchiere d'acqua." },
+  "fr-f02": { hint: "Abito in Canada." },
+  "fr-f03": { hint: "Studio il francese da due anni." },
+  "fr-v01": { hint: MEANING, answer: "la libreria", trap: "la biblioteca", distractors: ["la panetteria", "la banca"] },
+  "fr-v02": { hint: MEANING, answer: "rimanere", trap: "riposare", distractors: ["fermarsi", "tornare"] },
+  "fr-v03": { hint: MEANING, answer: "attualmente", trap: "in realtà", distractors: ["finalmente", "di solito"] },
+  "fr-i01": { hint: "Alla lettera: “Piovono corde.” Che cosa significa?", answer: "Piove a catinelle.", trap: "Piove un po'.", distractors: ["C'è molto vento.", "C'è il sole."] },
+  "fr-i02": { hint: "Alla lettera: “Ha un pelo nella mano.” Che cosa significa?", answer: "È molto pigro.", trap: "Ha la mano pelosa.", distractors: ["È molto forte.", "È molto intelligente."] },
+  "fr-i03": { hint: "Alla lettera: “Non è il mare da bere.” Che cosa significa?", answer: "Non è poi così difficile.", trap: "Non bere l'acqua del mare.", distractors: ["È troppo lontano.", "È molto salato."] },
 };

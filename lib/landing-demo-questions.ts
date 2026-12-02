@@ -983,6 +983,122 @@ const ENGLISH_POOL: PoolQuestion[] = [
   },
 ];
 
+/** French: the help line is the English meaning of the sentence; vocabulary traps are false friends. */
+const FRENCH_POOL: PoolQuestion[] = [
+  // Grammar
+  {
+    id: "fr-g01",
+    category: "Grammar",
+    prompt: "Hier, nous ___ au cinéma.",
+    hint: "Yesterday we went to the cinema.",
+    answer: "sommes allés",
+    trap: "avons allé",
+    distractors: ["allons", "sommes allé"],
+  },
+  {
+    id: "fr-g02",
+    category: "Grammar",
+    prompt: "C'est ___ belle maison.",
+    hint: "It's a beautiful house.",
+    answer: "une",
+    trap: "un",
+    distractors: ["des", "le"],
+  },
+  {
+    id: "fr-g03",
+    category: "Grammar",
+    prompt: "Il faut que tu ___ patience.",
+    hint: "You need to be patient.",
+    answer: "aies",
+    trap: "as",
+    distractors: ["auras", "avoir"],
+  },
+  // Fill in the blank
+  {
+    id: "fr-f01",
+    category: "Fill in the blank",
+    prompt: "J'ai ___ : je voudrais un verre d'eau.",
+    hint: "I'm thirsty: I'd like a glass of water.",
+    answer: "soif",
+    trap: "faim",
+    distractors: ["froid", "sommeil"],
+  },
+  {
+    id: "fr-f02",
+    category: "Fill in the blank",
+    prompt: "J'habite ___ Canada.",
+    hint: "I live in Canada.",
+    answer: "au",
+    trap: "en",
+    distractors: ["à", "aux"],
+  },
+  {
+    id: "fr-f03",
+    category: "Fill in the blank",
+    prompt: "J'apprends le français ___ deux ans.",
+    hint: "I've been learning French for two years.",
+    answer: "depuis",
+    trap: "pendant",
+    distractors: ["il y a", "dans"],
+  },
+  // Vocabulary
+  {
+    id: "fr-v01",
+    category: "Vocabulary",
+    prompt: "la librairie",
+    hint: MEANING,
+    answer: "the bookshop",
+    trap: "the library",
+    distractors: ["the bakery", "the bank"],
+  },
+  {
+    id: "fr-v02",
+    category: "Vocabulary",
+    prompt: "rester",
+    hint: MEANING,
+    answer: "to stay",
+    trap: "to rest",
+    distractors: ["to stop", "to return"],
+  },
+  {
+    id: "fr-v03",
+    category: "Vocabulary",
+    prompt: "actuellement",
+    hint: MEANING,
+    answer: "currently",
+    trap: "actually",
+    distractors: ["finally", "usually"],
+  },
+  // Idioms
+  {
+    id: "fr-i01",
+    category: "Idioms",
+    prompt: "Il pleut des cordes.",
+    hint: "Literally “It's raining ropes.” What does it mean?",
+    answer: "It's pouring with rain.",
+    trap: "It's raining a little.",
+    distractors: ["It's very windy.", "The sun is out."],
+  },
+  {
+    id: "fr-i02",
+    category: "Idioms",
+    prompt: "Il a un poil dans la main.",
+    hint: "Literally “He has a hair in his hand.” What does it mean?",
+    answer: "He's very lazy.",
+    trap: "He has a hairy hand.",
+    distractors: ["He's very strong.", "He's very clever."],
+  },
+  {
+    id: "fr-i03",
+    category: "Idioms",
+    prompt: "Ce n'est pas la mer à boire.",
+    hint: "Literally “It isn't the sea to drink.” What does it mean?",
+    answer: "It's not that hard.",
+    trap: "Don't drink sea water.",
+    distractors: ["It's too far away.", "It's very salty."],
+  },
+];
+
 /** Opponent names for the landing demo — five women, five men per language. */
 const OPPONENT_NAMES: Record<TargetLanguage, readonly string[]> = {
   Italian: ["Giulia", "Sofia", "Chiara", "Martina", "Francesca", "Marco", "Luca", "Matteo", "Lorenzo", "Davide"],
@@ -990,6 +1106,7 @@ const OPPONENT_NAMES: Record<TargetLanguage, readonly string[]> = {
   English: ["Emma", "Olivia", "Sophie", "Chloe", "Lucy", "Jack", "Oliver", "Harry", "James", "Tom"],
   Spanish: ["Lucía", "Sofía", "Martina", "Carmen", "Elena", "Hugo", "Mateo", "Leo", "Pablo", "Diego"],
   Danish: ["Emma", "Ida", "Freja", "Clara", "Sofie", "William", "Noah", "Oscar", "Lucas", "Magnus"],
+  French: ["Léa", "Chloé", "Manon", "Camille", "Inès", "Lucas", "Hugo", "Louis", "Gabriel", "Arthur"],
 };
 
 const DEMO_POOLS: Record<TargetLanguage, readonly PoolQuestion[]> = {
@@ -998,6 +1115,7 @@ const DEMO_POOLS: Record<TargetLanguage, readonly PoolQuestion[]> = {
   English: ENGLISH_POOL,
   Spanish: SPANISH_POOL,
   Danish: DANISH_POOL,
+  French: FRENCH_POOL,
 };
 
 /** True when this language has landing-demo questions. */

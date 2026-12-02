@@ -1,4 +1,4 @@
-/** /italian, /german, /english, /spanish and /danish: open the site in that language, for links people share. */
+/** /italian, /german, /english, /spanish, /danish and /french: open the site in that language, for links people share. */
 import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";

@@ -100,6 +100,20 @@ check("only words starting with the letter, or skip/stop, can be typed", () => {
   assert.equal(finishWord("Danish"), "stop");
 });
 
+check("French: accents, œ, a leading article or l', and passe / stop", () => {
+  assert.equal(fitsLetter("l'arbre", "A", "French"), true);
+  assert.equal(fitsLetter("l’arbre", "A", "French"), true);
+  assert.equal(fitsLetter("lait", "L", "French"), true);
+  assert.equal(fitsLetter("le pain", "P", "French"), true);
+  assert.equal(fitsLetter("le pain", "L", "French"), false);
+  assert.equal(fitsLetter("œuf", "O", "French"), true);
+  assert.equal(fitsLetter("École", "E", "French"), true);
+  assert.equal(fitsLetter("passe", "G", "French"), true);
+  assert.equal(fitsLetter("stop", "G", "French"), true);
+  assert.equal(fitsLetter("skip", "G", "French"), false);
+  assert.equal(PASSAPAROLA_LETTERS.French.length, 22);
+});
+
 check("the wheel has the 21 letters of the Italian alphabet, 23 for German", () => {
   assert.equal(PASSAPAROLA_LETTERS.Italian.join(""), "ABCDEFGHILMNOPQRSTUVZ");
   assert.equal(PASSAPAROLA_LETTERS.German.join(""), "ABCDEFGHIJKLMNOPRSTUVWZ");
