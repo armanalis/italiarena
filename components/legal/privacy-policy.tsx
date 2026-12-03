@@ -11,6 +11,7 @@ import {
   privacyLocaleFor,
   type PrivacyLocale,
 } from "@/lib/legal";
+import type { UiLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type PrivacyPolicyContentProps = {
@@ -172,7 +173,7 @@ export function PrivacyPolicyContent({
 
 type LegalFooterProps = {
   className?: string;
-  locale?: PrivacyLocale | "de" | "fr";
+  locale?: UiLanguage;
 };
 
 /** Standard privacy link shown on public auth pages: the notice in the page's language (English by default). */

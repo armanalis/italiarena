@@ -7,11 +7,9 @@
  * only when they use that language.
  */
 
-/** Every app language the code knows. */
-export const ALL_UI_LANGUAGES = ["en", "tr", "it", "de", "fr"] as const;
-export type UiLanguage = (typeof ALL_UI_LANGUAGES)[number];
-/** The ones offered (Settings, cookie, browser): a language opens here once its content is translated. */
-export const UI_LANGUAGES: readonly UiLanguage[] = ["en", "tr", "it", "de", "fr"];
+/** Every app language, all offered (Settings, cookie, browser language). */
+export const UI_LANGUAGES = ["en", "tr", "it", "de", "fr"] as const;
+export type UiLanguage = (typeof UI_LANGUAGES)[number];
 export const DEFAULT_UI_LANGUAGE: UiLanguage = "en";
 /** The device's choice; the account keeps a copy for new devices and reminders. */
 export const UI_LANGUAGE_COOKIE = "ui_lang";

@@ -1,4 +1,5 @@
 /** Legal and privacy copy shared across the app (Italy / GDPR / Codice privacy). */
+import type { UiLanguage } from "@/lib/i18n";
 
 export const APP_NAME = "Italiarena";
 export const APP_LEGAL_NAME = APP_NAME;
@@ -25,11 +26,11 @@ export const PRIVACY_POLICY_LAST_UPDATED_TR = "2 Aralık 2026";
 export const PRIVACY_LOCALES = ["it", "en", "tr"] as const;
 
 /** The notice for an app language: German and French show the English one until theirs is written. */
-export function privacyLocaleFor(language: PrivacyLocale | "de" | "fr"): PrivacyLocale {
+export function privacyLocaleFor(language: UiLanguage): PrivacyLocale {
   return language === "de" || language === "fr" ? "en" : language;
 }
 
-export function privacyHref(language: PrivacyLocale | "de" | "fr") {
+export function privacyHref(language: UiLanguage) {
   const locale = privacyLocaleFor(language);
   return locale === "it" ? "/privacy" : `/privacy?lang=${locale}`;
 }

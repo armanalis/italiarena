@@ -11,7 +11,7 @@ import {
   isConnectionError,
   reloadOnceAfterChunkError,
 } from "@/lib/errors";
-import { UI_LANGUAGE_COOKIE } from "@/lib/i18n";
+import { isUiLanguage, UI_LANGUAGE_COOKIE, type UiLanguage } from "@/lib/i18n";
 import { useGameStore } from "@/store/useGameStore";
 import "./globals.css";
 
@@ -87,10 +87,9 @@ const TEXT = {
   },
 } as const;
 
-function cookieLanguage(): keyof typeof TEXT {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${UI_LANGUAGE_COOKIE}=(it|tr|de|fr)(?:;|$)`));
-  const code = match?.[1];
-  return code === "it" || code === "tr" || code === "de" || code === "fr" ? code : "en";
+function cookieLanguage(): UiLanguage {
+  const code = document.cookie.match(new RegExp(`(?:^|; )${UI_LANGUAGE_COOKIE}=([a-z]+)`))?.[1];
+  return isUiLanguage(code) ? code : "en";
 }
 
 type GlobalErrorProps = {
