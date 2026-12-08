@@ -28,6 +28,8 @@ import { modeText } from "@/lib/mode-colors";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/ui-language-provider";
 import { createClient } from "@/utils/supabase/client";
+import { useCelebrate } from "@/lib/celebrate";
+import { NextUp } from "@/components/next-up";
 
 type Invite = {
   id: string;
@@ -119,6 +121,8 @@ export function PictureDuelRoom({
       void supabase.removeChannel(channel);
     };
   }, [apply, id, listening, status, supabase]);
+
+  useCelebrate(duel ? status === "finished" && duel.winner_id === me : undefined);
 
   // The chess clock, or (slower) how fresh a rematch offer still is.
   const offerOpen = status === "finished" && Boolean(duel?.rematch_by) && !duel?.rematch_id;
@@ -393,6 +397,7 @@ export function PictureDuelRoom({
             </Button>
           </div>
         </Panel>
+        <NextUp current={null} />
         {duel.log.length > 0 && (
           <section aria-labelledby="pictures-heading" className="space-y-2">
             <h2 id="pictures-heading" className="text-sm font-semibold">

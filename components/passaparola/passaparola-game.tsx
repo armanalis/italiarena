@@ -31,6 +31,8 @@ import {
 } from "@/lib/passaparola";
 import { formatPuzzleDay } from "@/lib/wordle";
 import { createClient } from "@/utils/supabase/client";
+import { NextUp } from "@/components/next-up";
+import { celebrate } from "@/lib/celebrate";
 
 type Move = Parameters<typeof playPassaparola>[3];
 type Message = { text: string; tone: "right" | "wrong" };
@@ -55,6 +57,12 @@ function clock(ms: number) {
 
 function lettersOf(view: PassaparolaView) {
   return view.clues.map((clue) => clue.letter);
+}
+
+/** A finished board with at least half the letters right counts as a win. */
+function celebrateWheel(view: PassaparolaView) {
+  const letters = lettersOf(view);
+  if (letters.filter((letter) => view.marks[letter] === "right").length * 2 >= letters.length) celebrate();
 }
 
 function patchWheelArchive(days: WheelArchiveDay[], view: PassaparolaView): WheelArchiveDay[] {
@@ -137,6 +145,7 @@ export function PassaparolaGame({
       setMessage({ text: t(result.error), tone: "wrong" });
       return result;
     }
+    if (playing && result.view.finished) celebrateWheel(result.view);
     setView(result.view);
     setArchive(result.archive ?? ((days) => patchWheelArchive(days, result.view)));
     setLevel(result.view.level);
@@ -166,6 +175,7 @@ export function PassaparolaGame({
         clearInterval(timer);
         void playPassaparola(supabase, language, view.level, { date: view.date }).then((result) => {
           if (result.ok) {
+            if (result.view.finished) celebrateWheel(result.view);
             setView(result.view);
             setMsLeft(result.view.msLeft);
             if (result.archive) setArchive(result.archive);
@@ -418,6 +428,7 @@ export function PassaparolaGame({
                   )
                 }
               />
+              {(!view.today || view.date === view.today) && <NextUp current="passaparola" />}
             </div>
           )}
 

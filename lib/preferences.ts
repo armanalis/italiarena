@@ -70,3 +70,23 @@ export function getEffectiveSoundVolume() {
 export function isHapticsEnabled() {
   return readGameplayPreferences().hapticsEnabled;
 }
+
+/** Kept on this device only (like the volume): the lobby reads it when the search times out. */
+const AUTO_BOT_STORAGE_KEY = "lq-auto-bot";
+
+/** On by default: no opponent within the search time starts a bot match instead of asking. */
+export function isAutoBotEnabled() {
+  try {
+    return window.localStorage.getItem(AUTO_BOT_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoBotEnabled(enabled: boolean) {
+  try {
+    window.localStorage.setItem(AUTO_BOT_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {
+    // Private mode: the default (on) stays.
+  }
+}

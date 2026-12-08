@@ -1,6 +1,6 @@
 # Italiarena
 
-Italiarena is a language-learning game: live 1v1 quiz matches plus daily word games, in Italian, German, English, Spanish and Danish.
+Italiarena is a language-learning game: live 1v1 quiz matches plus daily word games, in Italian, German, English, Spanish, Danish and French.
 
 I moved to Turin as an international student and Italian was the hardest part — every app I tried felt like homework, so I stopped using them. Italiarena is the practice I actually wanted: quick, competitive matches instead of flashcards. It's for anyone landing in Italy and needing to pick up the language fast.
 
@@ -35,8 +35,8 @@ The **hosted backend and question database are not part of this repository**. Th
 | **Push reminders** | Opt-in web push at the player's chosen hour: a streak at risk, reviews due, or a daily match (cron + service worker) |
 | **Works like an app on your phone** | Add to home screen on iOS and Android for a full-screen experience |
 
-Learning languages: **Italian, German, English, Spanish** and **Danish** (switch from the header; each language keeps its own level).
-Interface languages: **English, Turkish** and **Italian**. When the interface and the learning language match, Word Wheel clues are definitions instead of translations.
+Learning languages: **Italian, German, English, Spanish, Danish** and **French** (switch from the header; each language keeps its own level).
+Interface languages: **English, Turkish, Italian, German** and **French**. When the interface and the learning language match, Word Wheel clues are definitions instead of translations.
 
 ---
 

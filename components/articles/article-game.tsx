@@ -47,6 +47,8 @@ import { cn } from "@/lib/utils";
 import { fill, useT, useUiLanguage } from "@/components/ui-language-provider";
 import { pickLocalized } from "@/lib/i18n";
 import { createClient } from "@/utils/supabase/client";
+import { NextUp } from "@/components/next-up";
+import { celebrate } from "@/lib/celebrate";
 
 type Phase = "ready" | "starting" | "playing" | "sending" | "done";
 type Feedback = { card: ArticleCard; picked: string; right: boolean };
@@ -118,6 +120,8 @@ export function ArticleGame({
     if (sent.ok) {
       // Missed nouns are new mistakes: the Stats page must not show its cached list.
       void refreshDashboardAfterMatch();
+      // A new best (the first scored Sprint is one too) gets the win feedback.
+      if (sprint.scored && !sent.value.rejected && sent.value.score > (best ?? 0)) celebrate();
       setResult(sent.value);
       const playedToday = !sprint.date || !archiveToday || sprint.date === archiveToday;
       setStats((old) => ({
@@ -134,7 +138,7 @@ export function ArticleGame({
       void loadArticleStats(supabase, language, kind).then((fresh) => fresh && setStats(fresh));
     }
     setPhase("done");
-  }, [archiveToday, kind, language, level, sprint, supabase]);
+  }, [archiveToday, best, kind, language, level, sprint, supabase]);
 
   useEffect(() => {
     let cancel = false;
@@ -581,6 +585,10 @@ export function ArticleGame({
               )}
             </div>
           </div>
+
+          {sprint.scored && !sprintPast && (
+            <NextUp current={kind === "preposition" ? "prepositions" : kind === "indefinite" ? "indefinite" : "articles"} />
+          )}
 
           {missed.length > 0 && (
             <section className="space-y-2" aria-labelledby="missed-heading">

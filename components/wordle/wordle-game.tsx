@@ -24,6 +24,8 @@ import {
   type WordleView,
 } from "@/lib/wordle";
 import { createClient } from "@/utils/supabase/client";
+import { NextUp } from "@/components/next-up";
+import { celebrate } from "@/lib/celebrate";
 
 /** On-screen keys, and the only letters a physical keyboard may type. German is QWERTZ with its umlauts. Spanish and Danish are QWERTY plus ñ, or æ ø å; French is AZERTY. Words are stored without accents. */
 const KEY_ROWS: Record<TargetLanguage, string[]> = {
@@ -172,6 +174,7 @@ export function WordleGame({
     await last?.finished;
     setRevealing(null);
     setPending(false);
+    if (next.view.status === "won") celebrate();
   }, [input, language, supabase, view]);
 
   const press = useCallback(
@@ -354,6 +357,7 @@ export function WordleGame({
             description={t("No spoilers: the link opens the same puzzle for your friends.")}
             text={() => wordleShareText(view, window.location.origin)}
           />
+          {view.isToday && <NextUp current="wordle" className="mx-auto mt-3" />}
         </div>
       )}
 

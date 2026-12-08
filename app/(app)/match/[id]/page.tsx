@@ -6,7 +6,7 @@ import { GameLoop } from "@/components/match/game-loop";
 import { HowToPlay } from "@/components/how-to-play";
 import { MatchHydrator } from "@/components/match/match-hydrator";
 import { getMatchSession } from "@/app/(app)/matchmaking/actions";
-import { requireOnboardingComplete } from "@/lib/auth";
+import { isGuestUser, requireOnboardingComplete } from "@/lib/auth";
 import { getPublicDisplayName } from "@/lib/display-name";
 import { GHOST_PLAYER_NAME } from "@/lib/ghost";
 
@@ -58,6 +58,7 @@ export default async function MatchPage({ params }: MatchPageProps) {
         localUserId={profile.id}
         localPlayerRole={localPlayerRole}
         isBotMatch={isBotMatch}
+        isGuest={isGuestUser(profile)}
         playerAName={playerAName}
         playerBName={playerBName}
         serverPlaylist={playlist}

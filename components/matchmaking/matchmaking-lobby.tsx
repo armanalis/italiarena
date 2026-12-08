@@ -32,6 +32,7 @@ import {
   shouldAutosearchMatchmaking,
 } from "@/lib/matchmaking-intent";
 import type { UserProfile } from "@/lib/types";
+import { isAutoBotEnabled } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/ui-language-provider";
 
@@ -161,24 +162,6 @@ export function MatchmakingLobby({
     setSearching();
   }, [setSearching, t]);
 
-  const handleSearchTimeout = useCallback(async () => {
-    if (
-      noMatchHandledRef.current ||
-      cancelledRef.current ||
-      redirectingRef.current
-    ) {
-      return;
-    }
-
-    noMatchHandledRef.current = true;
-    clearTimers();
-    setStatusMessage(t("No matches found"));
-
-    const sessionId = useGameStore.getState().gameSessionId;
-    await cancelMatchSearch(sessionId);
-    setShowNoMatchDialog(true);
-  }, [clearTimers, t]);
-
   const handlePlayVsBot = useCallback(async () => {
     if (isStartingBot || redirectingRef.current) {
       return;
@@ -214,6 +197,29 @@ export function MatchmakingLobby({
     setStatusMessage(t("{bot} ready — starting match...", { bot: t(BOT_DIFFICULTY_LABELS[botDifficulty]) }));
     goToMatch(result.data.sessionId);
   }, [botDifficulty, clearTimers, goToMatch, isStartingBot, setSessionId, startMatch, t]);
+
+  const handleSearchTimeout = useCallback(async () => {
+    if (
+      noMatchHandledRef.current ||
+      cancelledRef.current ||
+      redirectingRef.current
+    ) {
+      return;
+    }
+
+    noMatchHandledRef.current = true;
+    clearTimers();
+    setStatusMessage(t("No matches found"));
+
+    const sessionId = useGameStore.getState().gameSessionId;
+    await cancelMatchSearch(sessionId);
+    // Settings → Gameplay can turn this off; then the dialog asks.
+    if (isAutoBotEnabled()) {
+      void handlePlayVsBot();
+    } else {
+      setShowNoMatchDialog(true);
+    }
+  }, [clearTimers, handlePlayVsBot, t]);
 
   const handleReturnToDashboard = useCallback(async () => {
     if (redirectingRef.current) {

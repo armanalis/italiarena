@@ -1171,4 +1171,9 @@ export const IT: Record<string, string> = {
   "a formal preposition or phrase (grâce à, à cause de, au lieu de, malgré, selon, faute de, en raison de, quant à, à l'égard de)": "preposizione o locuzione formale (grâce à, à cause de, au lieu de, malgré, selon, faute de, en raison de, quant à, à l'égard de)",
   "vers: towards, or around a time (vers la gare, vers midi); envers: towards a person, in feelings (poli envers); contre: against": "vers: verso un luogo, o verso un'ora (vers la gare, vers midi); envers: verso una persona, nei sentimenti (poli envers); contre: contro",
   // End of the French preposition rules.
+  "Bot when no one is free": "Bot se nessuno è libero",
+  "If no player is found in 10 seconds, a bot match starts by itself. Off: you choose.": "Se in 10 secondi non si trova nessun giocatore, parte da sola una partita contro un bot. Se è spento, scegli tu.",
+  "Nice win! Want your name on the leaderboard?": "Bella vittoria! Vuoi il tuo nome in classifica?",
+  "Create a free account to pick your username and compete with players at your level.": "Crea un account gratuito per scegliere il tuo nome utente e sfidare giocatori del tuo livello.",
+  "Next up": "Prossimo",
 };

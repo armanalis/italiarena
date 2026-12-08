@@ -1211,4 +1211,9 @@ export const TR: Record<string, string> = {
   "a formal preposition or phrase (grâce à, à cause de, au lieu de, malgré, selon, faute de, en raison de, quant à, à l'égard de)": "resmî edat ya da kalıp (grâce à, à cause de, au lieu de, malgré, selon, faute de, en raison de, quant à, à l'égard de)",
   "vers: towards, or around a time (vers la gare, vers midi); envers: towards a person, in feelings (poli envers); contre: against": "vers: -e doğru ya da yaklaşık bir saatte (vers la gare, vers midi); envers: birine karşı tutum (poli envers); contre: karşı",
   // End of the preposition rules.
+  "Bot when no one is free": "Kimse yoksa bot",
+  "If no player is found in 10 seconds, a bot match starts by itself. Off: you choose.": "10 saniyede oyuncu bulunamazsa bot maçı kendiliğinden başlar. Kapalıysa sen seçersin.",
+  "Nice win! Want your name on the leaderboard?": "Güzel galibiyet! Adın sıralamada olsun mu?",
+  "Create a free account to pick your username and compete with players at your level.": "Kullanıcı adını seçmek ve kendi seviyendeki oyuncularla yarışmak için ücretsiz hesap oluştur.",
+  "Next up": "Sıradaki",
 };

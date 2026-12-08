@@ -50,7 +50,7 @@ import {
   type TargetLanguage,
 } from "@/lib/constants";
 import { APP_NAME, SUPPORT_EMAIL } from "@/lib/legal";
-import { getSoundVolume, writeGameplayPreferences } from "@/lib/preferences";
+import { getSoundVolume, isAutoBotEnabled, setAutoBotEnabled, writeGameplayPreferences } from "@/lib/preferences";
 import { resetWelcomeTour } from "@/lib/welcome-tour";
 import type { MatchHistoryEntry, UserProfile } from "@/lib/types";
 import { SoundVolumeControl } from "@/components/sound-volume-control";
@@ -62,7 +62,7 @@ import { PrivacyDataCard } from "@/components/settings/privacy-data-card";
 import { cn } from "@/lib/utils";
 import { QuestionLanguageCard, UiLanguageCard } from "@/components/settings/ui-language-card";
 import { fill, useT, useUiLanguage } from "@/components/ui-language-provider";
-import { useHydrated } from "@/hooks/use-browser-value";
+import { useBrowserValue, useHydrated } from "@/hooks/use-browser-value";
 
 type SettingsPanelsProps = {
   profile: UserProfile;
@@ -144,6 +144,10 @@ export function SettingsPanels({
   const [displayName, setDisplayName] = useState(profile.display_name ?? "");
   const [soundEnabled, setSoundEnabled] = useState(profile.sound_enabled);
   const [hapticsEnabled, setHapticsEnabled] = useState(profile.haptics_enabled);
+  // This device only: null until the player flips it, then their choice.
+  const storedAutoBot = useBrowserValue(isAutoBotEnabled, true);
+  const [autoBotChoice, setAutoBotChoice] = useState<boolean | null>(null);
+  const autoBot = autoBotChoice ?? storedAutoBot;
   const [showLastSeen, setShowLastSeen] = useState(initialShowLastSeen);
   const [showDailyResults, setShowDailyResults] = useState(initialShowDailyResults);
   const [isPending, startTransition] = useTransition();
@@ -409,6 +413,16 @@ export function SettingsPanels({
             checked={hapticsEnabled}
             disabled={isPending}
             onChange={(value) => savePreferences(soundEnabled, value)}
+          />
+          <PreferenceToggle
+            label="Bot when no one is free"
+            description="If no player is found in 10 seconds, a bot match starts by itself. Off: you choose."
+            checked={autoBot}
+            onChange={(value) => {
+              setAutoBotEnabled(value);
+              setAutoBotChoice(value);
+              toast.success(t("Gameplay preferences saved."));
+            }}
           />
           <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
             <div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, Trophy, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import { formatCategoryLabel, isAnswerCorrect } from "@/lib/scoring";
 import { MatchMistakesReview } from "@/components/match/match-mistakes-review";
 import { MatchReviewBoundary } from "@/components/match/match-review-boundary";
 import { RematchPanel } from "@/components/match/rematch-panel";
+import { NextUp } from "@/components/next-up";
+import { useCelebrate } from "@/lib/celebrate";
 import { ReportQuestionButton } from "@/components/match/report-question-button";
 import { SoundVolumeControl } from "@/components/sound-volume-control";
 import type { CorrectAnswer, PublicQuestion } from "@/types/database.types";
@@ -34,6 +36,8 @@ type GameLoopProps = {
   localUserId: string;
   localPlayerRole: "a" | "b";
   isBotMatch: boolean;
+  /** Guests see a sign-up nudge after a win. */
+  isGuest: boolean;
   playerAName: string;
   playerBName: string;
   serverPlaylist: PublicQuestion[];
@@ -51,6 +55,7 @@ export function GameLoop({
   localUserId,
   localPlayerRole,
   isBotMatch,
+  isGuest,
   playerAName,
   playerBName,
   serverPlaylist,
@@ -100,6 +105,16 @@ export function GameLoop({
     () => playedQuestion && localizeQuestion(playedQuestion, uiLanguage, targetOnly),
     [playedQuestion, uiLanguage, targetOnly]
   );
+
+  const won =
+    roundPhase === "match_finished" &&
+    playerAScore !== playerBScore &&
+    matchWinner !== null &&
+    matchWinner === localPlayerRoleStore;
+  // Only a match watched live celebrates: a reload rebuilds "finished" from nothing.
+  const [sawPlay, setSawPlay] = useState(false);
+  if (roundPhase === "playing" && !sawPlay) setSawPlay(true);
+  useCelebrate(hydrated && sawPlay ? won : undefined);
 
   // Keep review sticky against accidental Back into the lobby auto-search.
   useEffect(() => {
@@ -263,6 +278,20 @@ export function GameLoop({
         </div>
 
         <div className="flex flex-col items-center gap-6 px-4 pb-10 sm:px-8 sm:pb-12">
+          {isGuest && didWin && !isTie && !scoresEven && (
+            <div className="w-full max-w-xl rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-center">
+              <p className="font-semibold">{t("Nice win! Want your name on the leaderboard?")}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {t("Create a free account to pick your username and compete with players at your level.")}
+              </p>
+              <Button asChild className="mt-3 min-h-11">
+                <Link href="/login?mode=signup" onClick={() => reset()}>
+                  {t("Create account")}
+                </Link>
+              </Button>
+            </div>
+          )}
+          <NextUp current="arena" onLeave={reset} />
           <p className="max-w-xl text-center text-sm font-medium text-foreground">
             {t("Scroll down to review your mistakes and all questions from this match.")}
           </p>
@@ -279,7 +308,7 @@ export function GameLoop({
               </Button>
               <Button asChild className="min-h-11 w-full sm:w-auto">
                 <Link
-                  href="/matchmaking"
+                  href={`/matchmaking?mode=bot&difficulty=${botDifficulty ?? "easy"}`}
                   onClick={() => {
                     armMatchmakingAutosearch();
                     reset();

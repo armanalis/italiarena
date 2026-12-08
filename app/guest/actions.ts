@@ -2,6 +2,7 @@
 
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import {
   isTargetLanguage,
   isProficiencyLevel,
@@ -123,5 +124,8 @@ export async function completeGuestProfile(
 
   revalidatePath("/");
 
-  return { error: null, redirectTo: "/" };
+  // A shared link waits in proxy.ts's after_login cookie, used on reaching "/": keep that path.
+  // Otherwise straight into a first match (easy bot, no waiting): a first win beats a dashboard tour.
+  const sharedLink = (await cookies()).has("after_login");
+  return { error: null, redirectTo: sharedLink ? "/" : "/matchmaking?mode=bot&difficulty=easy" };
 }
