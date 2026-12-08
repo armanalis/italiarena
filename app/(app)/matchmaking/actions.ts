@@ -239,7 +239,6 @@ export async function searchForMatch(
   let ownWaitingSession: {
     id: string;
     created_at: string;
-    question_playlist: unknown;
   } | null = null;
 
   if (existingSessionId) {
@@ -254,10 +253,10 @@ export async function searchForMatch(
     }
 
     if (existingSession) {
-      const questionIds = extractQuestionIds(existingSession.question_playlist);
-      const playlist = await resolveSessionQuestions(questionIds);
-
       if (existingSession.status === "active") {
+        const playlist = await resolveSessionQuestions(
+          extractQuestionIds(existingSession.question_playlist)
+        );
         const opponentId = existingSession.player_b_id;
         const isGhost = opponentId === GHOST_PLAYER_ID;
 
@@ -387,15 +386,14 @@ export async function searchForMatch(
   }
 
   if (ownWaitingSession) {
-    const questionIds = extractQuestionIds(ownWaitingSession.question_playlist);
-    const playlist = await resolveSessionQuestions(questionIds);
-
+    // Still waiting: the lobby polls this every 1.5 s and reads the questions
+    // only once the match is active, so they are not fetched here.
     return {
       success: true,
       data: {
         sessionId: ownWaitingSession.id,
         status: "waiting",
-        playlist,
+        playlist: [],
         opponent: null,
       },
     };
