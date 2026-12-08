@@ -22,6 +22,19 @@ export async function POST() {
     );
   }
 
+  // One test every 30 s (claim_push_test): each call costs a push to every device.
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_push_test");
+  if (claimError) {
+    console.error("claim_push_test failed", claimError);
+    return NextResponse.json({ error: "Could not send a test notification." }, { status: 500 });
+  }
+  if (!claimed) {
+    return NextResponse.json(
+      { error: "Wait a few seconds before sending another test notification." },
+      { status: 429 }
+    );
+  }
+
   try {
     const result = await sendPushToUser(user.id, {
       // The test speaks the app language this device shows.

@@ -13,6 +13,8 @@ import { useT } from "@/components/ui-language-provider";
 
 /** KEEP IN SYNC with the 6-second window in the rematch_poll database function. */
 const CHECK_IN_MS = 2_000;
+/** Failed check-ins in a row before the player is told (keeps trying). */
+const FAILS_BEFORE_TOAST = 3;
 
 /**
  * End of a live match, like chess.com: either player offers a rematch and it
@@ -64,12 +66,27 @@ export function RematchPanel({
   // Checking in keeps our offer alive and shows the other player's.
   useEffect(() => {
     let stopped = false;
+    let fails = 0;
     async function checkIn() {
-      const { data } = await supabase.rpc("rematch_poll", {
+      const { data, error } = await supabase.rpc("rematch_poll", {
         p_session_id: sessionId,
         p_offer: false,
       });
-      if (stopped || !data) {
+      if (stopped) {
+        return;
+      }
+      if (error) {
+        fails += 1;
+        if (fails === FAILS_BEFORE_TOAST) {
+          toast.error(t("Cannot reach the server. Check your connection; still trying…"), { id: "rematch-poll" });
+        }
+        return;
+      }
+      if (fails >= FAILS_BEFORE_TOAST) {
+        toast.dismiss("rematch-poll");
+      }
+      fails = 0;
+      if (!data) {
         return;
       }
       const next = data as RematchState;
@@ -85,7 +102,7 @@ export function RematchPanel({
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [offer, sessionId, supabase]);
+  }, [offer, sessionId, supabase, t]);
 
   const note = state?.they_left
     ? t("{name} has left.", { name: opponentName })

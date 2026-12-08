@@ -27,6 +27,8 @@ type ChallengeLobbyProps = {
 
 /** How often the host checks whether the friend has joined. */
 const JOIN_POLL_MS = 3_000;
+/** Failed checks in a row before the host is told (keeps trying). */
+const FAILS_BEFORE_TOAST = 3;
 
 export function ChallengeLobby({ sessionId, link, code, state, hostName, language, level }: ChallengeLobbyProps) {
   const router = useRouter();
@@ -41,12 +43,24 @@ export function ChallengeLobby({ sessionId, link, code, state, hostName, languag
     }
 
     const supabase = createClient();
+    let fails = 0;
     const interval = window.setInterval(async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("game_sessions")
         .select("status")
         .eq("id", sessionId)
         .maybeSingle();
+      if (error) {
+        fails += 1;
+        if (fails === FAILS_BEFORE_TOAST) {
+          toast.error(t("Cannot reach the server. Check your connection; still trying…"), { id: "challenge-poll" });
+        }
+        return;
+      }
+      if (fails >= FAILS_BEFORE_TOAST) {
+        toast.dismiss("challenge-poll");
+      }
+      fails = 0;
       if (data?.status === "active") {
         window.clearInterval(interval);
         router.replace(`/match/${sessionId}`);
@@ -54,7 +68,7 @@ export function ChallengeLobby({ sessionId, link, code, state, hostName, languag
     }, JOIN_POLL_MS);
 
     return () => window.clearInterval(interval);
-  }, [router, sessionId, state]);
+  }, [router, sessionId, state, t]);
 
   async function copy(what: "link" | "code") {
     // In-app browsers (LinkedIn, Instagram) often block the clipboard.

@@ -100,18 +100,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: upsertError.message }, { status: 500 });
   }
 
-  const { data: devices } = await supabase
+  // Pruning old devices is housekeeping: log a failure, the subscription itself is saved.
+  const { data: devices, error: devicesError } = await supabase
     .from("push_subscriptions")
     .select("id")
     .eq("user_id", user.id)
     .order("updated_at", { ascending: false });
+  if (devicesError) {
+    console.error("Push device list failed", devicesError);
+  }
 
   const oldDeviceIds = (devices ?? [])
     .slice(MAX_SUBSCRIPTIONS_PER_USER)
     .map((device) => device.id);
 
   if (oldDeviceIds.length > 0) {
-    await supabase.from("push_subscriptions").delete().in("id", oldDeviceIds);
+    const { error: pruneError } = await supabase
+      .from("push_subscriptions")
+      .delete()
+      .in("id", oldDeviceIds);
+    if (pruneError) {
+      console.error("Push device prune failed", pruneError);
+    }
   }
 
   // Reminders are written in the account's app language. A language that came from

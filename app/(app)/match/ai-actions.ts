@@ -277,7 +277,10 @@ export async function askQuestionExplanation(
 
   if ("error" in generated) {
     // A failed generation gives the slot back, as before.
-    await admin.from("match_ai_asks").delete().eq("id", askId);
+    const { error: refundError } = await admin.from("match_ai_asks").delete().eq("id", askId);
+    if (refundError) {
+      console.error("Ask AI slot refund failed", refundError);
+    }
     return { success: false, error: generated.error, asksRemaining };
   }
 

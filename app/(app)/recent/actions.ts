@@ -90,10 +90,11 @@ async function fetchRecentMatchesWithQuestions(
 ): Promise<RecentMatchesData> {
   const supabase = await createClient();
 
-  const { data: reportRows } = await supabase
+  const { data: reportRows, error: reportsError } = await supabase
     .from("reports")
     .select("question_id")
     .eq("reporter_id", userId);
+  if (reportsError) throw new Error(reportsError.message);
 
   const reportedQuestionIds = [
     ...new Set(
@@ -109,7 +110,8 @@ async function fetchRecentMatchesWithQuestions(
     .order("played_at", { ascending: false })
     .limit(10);
 
-  if (historyError || !historyRows?.length) {
+  if (historyError) throw new Error(historyError.message);
+  if (!historyRows?.length) {
     return { matches: [], reportedQuestionIds };
   }
 

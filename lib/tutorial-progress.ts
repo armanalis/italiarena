@@ -16,5 +16,8 @@ export async function tutorialSeen(supabase: SupabaseClient, game: TutorialGame)
 }
 
 export async function markTutorialSeen(supabase: SupabaseClient, game: TutorialGame): Promise<void> {
-  await supabase.rpc("mark_tutorial_seen", { p_game: game });
+  const { error } = await supabase.rpc("mark_tutorial_seen", { p_game: game });
+  if (error) {
+    console.error("mark_tutorial_seen failed", error);
+  }
 }

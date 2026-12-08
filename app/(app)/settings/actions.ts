@@ -58,20 +58,22 @@ export async function getSettingsData() {
     dashboardTag(profile.id, "settings"),
     async () => {
       const supabase = await createClient();
-      const { data: recentMatches } = await supabase
+      const { data: recentMatches, error: matchesError } = await supabase
         .from("match_history")
         .select("*")
         .eq("user_id", profile.id)
         .eq("language", language)
         .order("played_at", { ascending: false })
         .limit(10);
-      // Separate query: until friends-last-seen-2026-10-15.sql runs, the column
-      // is missing and this falls back to the default instead of failing.
-      const { data: privacy } = await supabase
+      // Throw, never cache a fallback: a failed privacy read would show the
+      // toggles as "visible" even when the player turned them off.
+      if (matchesError) throw new Error(matchesError.message);
+      const { data: privacy, error: privacyError } = await supabase
         .from("users")
         .select("show_last_seen, show_daily_results")
         .eq("id", profile.id)
         .maybeSingle();
+      if (privacyError) throw new Error(privacyError.message);
 
       return {
         profile,
@@ -152,11 +154,12 @@ async function readLanguageLevels(
   userId: string
 ): Promise<Partial<Record<TargetLanguage, ProficiencyLevel>>> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("users")
     .select("language_levels")
     .eq("id", userId)
     .maybeSingle();
+  if (error) throw new Error(error.message);
   return (data?.language_levels as Partial<Record<TargetLanguage, ProficiencyLevel>> | null) ?? {};
 }
 
@@ -183,7 +186,12 @@ export async function switchLanguage(
     return { success: false, error: "Not authenticated." };
   }
 
-  const proficiencyLevel = level ?? (await readLanguageLevels(userId))[language];
+  // A failed read just asks the player for the level, which is safe.
+  const levels = await readLanguageLevels(userId).catch((error) => {
+    console.error("language_levels read failed", error);
+    return {} as Awaited<ReturnType<typeof readLanguageLevels>>;
+  });
+  const proficiencyLevel = level ?? levels[language];
   if (!proficiencyLevel) {
     return { success: false, needsLevel: true };
   }
@@ -466,12 +474,14 @@ export async function getPlayerStatistics(): Promise<PlayerStats | null> {
     dashboardTag(userId, "statistics"),
     async () => {
       const supabase = await createClient();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("player_stats")
         .select("*")
         .eq("user_id", userId)
         .eq("language", language)
         .maybeSingle();
+      // Throw, never cache "no stats yet" for a failed read.
+      if (error) throw new Error(error.message);
 
       return data as PlayerStats | null;
     }

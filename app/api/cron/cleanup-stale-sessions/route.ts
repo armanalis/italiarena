@@ -81,9 +81,15 @@ async function runStaleSessionCleanup() {
   }
 
   let duelsEnded = 0;
+  let duelsFailed = 0;
   for (const duel of staleDuels ?? []) {
-    const { data: ended } = await admin.rpc("picture_duel_settle", { p_id: duel.id });
-    if (ended) duelsEnded += 1;
+    const { data: ended, error } = await admin.rpc("picture_duel_settle", { p_id: duel.id });
+    if (error) {
+      duelsFailed += 1;
+      console.error("picture_duel_settle failed", duel.id, error);
+    } else if (ended) {
+      duelsEnded += 1;
+    }
   }
 
   return {
@@ -92,6 +98,7 @@ async function runStaleSessionCleanup() {
     guestsDeleted: purged?.guests ?? 0,
     practiceRunsDeleted: practiceRunsDeleted ?? 0,
     duelsEnded,
+    duelsFailed,
   };
 }
 
@@ -104,6 +111,7 @@ export async function GET(request: Request) {
     const summary = await runStaleSessionCleanup();
     return NextResponse.json({ success: true, ...summary });
   } catch (error) {
+    console.error("Stale session cleanup failed", error);
     const message =
       error instanceof Error ? error.message : "Stale session cleanup failed.";
     return NextResponse.json({ error: message }, { status: 500 });

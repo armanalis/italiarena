@@ -89,10 +89,11 @@ export async function getReportedQuestionIds(): Promise<string[]> {
   }
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("reports")
     .select("question_id")
     .eq("reporter_id", userId);
+  if (error) throw new Error(error.message);
 
   return [
     ...new Set(
@@ -115,7 +116,8 @@ async function fetchUserMistakes(
     .eq("user_id", userId)
     .order("last_mistaken_at", { ascending: false });
 
-  if (error || !data?.length) {
+  if (error) throw new Error(error.message);
+  if (!data?.length) {
     return [];
   }
 

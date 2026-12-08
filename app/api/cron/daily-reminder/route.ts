@@ -116,8 +116,9 @@ async function runDailyReminderCron(options: { dryRun: boolean }) {
         totals.pruned += result.pruned;
       }
       return { ...totals, notified: totals.sent > 0 ? 1 : 0 };
-    } catch {
+    } catch (error) {
       // One user's failure must not abandon the rest of the batch.
+      console.error("Daily reminder failed for user", user.id, error);
       return { ...empty, failed: 1 };
     }
   });
@@ -159,6 +160,7 @@ export async function GET(request: Request) {
     const summary = await runDailyReminderCron({ dryRun });
     return NextResponse.json({ success: true, ...summary });
   } catch (error) {
+    console.error("Daily reminder cron failed", error);
     const message =
       error instanceof Error ? error.message : "Daily reminder cron failed.";
     return NextResponse.json({ error: message }, { status: 500 });

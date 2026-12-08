@@ -92,10 +92,14 @@ async function markQuestionsSeen(userId: string, questionIds: string[]) {
   }
 
   const supabase = await createClient();
-  await supabase.rpc("update_seen_questions", {
+  const { error } = await supabase.rpc("update_seen_questions", {
     p_user_id: userId,
     p_question_ids: questionIds,
   });
+  if (error) {
+    // Not worth failing the match over; repeated questions are the only cost.
+    console.error("update_seen_questions failed", error);
+  }
 }
 
 async function getQuestionRotationContext(userId: string, language: string) {
