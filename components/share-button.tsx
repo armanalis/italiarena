@@ -2,6 +2,8 @@
 
 import { useT } from "@/components/ui-language-provider";
 import { useState } from "react";
+import { toast } from "sonner";
+import { copyText } from "@/lib/utils";
 import { Check, Copy, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,7 +55,11 @@ export function ShareButton({
     if (!shareText) {
       return;
     }
-    await navigator.clipboard.writeText(shareText);
+    // In-app browsers (LinkedIn, Instagram) often block the clipboard; the text stays on screen.
+    if (!(await copyText(shareText))) {
+      toast.error(t("Could not copy. Your browser blocked it: copy the text by hand."));
+      return;
+    }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2_000);
   }

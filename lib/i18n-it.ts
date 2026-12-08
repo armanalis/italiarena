@@ -1176,4 +1176,11 @@ export const IT: Record<string, string> = {
   "Nice win! Want your name on the leaderboard?": "Bella vittoria! Vuoi il tuo nome in classifica?",
   "Create a free account to pick your username and compete with players at your level.": "Crea un account gratuito per scegliere il tuo nome utente e sfidare giocatori del tuo livello.",
   "Next up": "Prossimo",
+  "Your answer did not reach the server. Check your connection.": "La tua risposta non è arrivata al server. Controlla la connessione.",
+  "Your match result could not be saved. Check your connection and reload this page.": "Non è stato possibile salvare il risultato della partita. Controlla la connessione e ricarica questa pagina.",
+  "Something went wrong. Try again.": "Qualcosa è andato storto. Riprova.",
+  "Could not copy. Your browser blocked it: copy the text by hand.": "Impossibile copiare. Il browser l'ha bloccato: copia il testo a mano.",
+  "Request declined.": "Richiesta rifiutata.",
+  "Friend removed.": "Amico rimosso.",
+  "Request cancelled.": "Richiesta annullata.",
 };

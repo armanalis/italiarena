@@ -25,7 +25,7 @@ import {
   type PictureDuel,
 } from "@/lib/picture-duel";
 import { modeText } from "@/lib/mode-colors";
-import { cn } from "@/lib/utils";
+import { cn, copyText } from "@/lib/utils";
 import { useT } from "@/components/ui-language-provider";
 import { createClient } from "@/utils/supabase/client";
 import { useCelebrate } from "@/lib/celebrate";
@@ -250,7 +250,11 @@ export function PictureDuelRoom({
   }
 
   async function copy(what: "link" | "code") {
-    await navigator.clipboard.writeText(what === "code" && duel?.code ? duel.code : link);
+    // In-app browsers (LinkedIn, Instagram) often block the clipboard.
+    if (!(await copyText(what === "code" && duel?.code ? duel.code : link))) {
+      toast.error(t("Could not copy. Your browser blocked it: copy the text by hand."));
+      return;
+    }
     setCopied(what);
     window.setTimeout(() => setCopied(null), 2_000);
   }
@@ -339,8 +343,20 @@ export function PictureDuelRoom({
         <Button
           type="button"
           variant="ghost"
-          onClick={() => void cancelDuel(supabase, duel.id).then(() => router.replace("/picture-duel"))}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const result = await cancelDuel(supabase, duel.id);
+            if (result.ok) {
+              // Stays busy: on its way out.
+              router.replace("/picture-duel");
+              return;
+            }
+            setBusy(false);
+            toast.error(t(result.error));
+          }}
         >
+          {busy && <Loader2 className="size-4 animate-spin" />}
           {t("Cancel duel")}
         </Button>
       </Panel>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { useT } from "@/components/ui-language-provider";
 import { saveMatchResult } from "@/app/(app)/settings/actions";
 import { useGameStore } from "@/store/useGameStore";
 
@@ -11,6 +13,7 @@ export function MatchResultRecorder() {
   const matchSaved = useGameStore((state) => state.matchSaved);
   const markMatchSaved = useGameStore((state) => state.markMatchSaved);
   const savingRef = useRef(false);
+  const t = useT();
 
   useEffect(() => {
     if (roundPhase !== "match_finished" || matchSaved || savingRef.current) {
@@ -50,11 +53,15 @@ export function MatchResultRecorder() {
             await new Promise((resolve) => window.setTimeout(resolve, 1_500 * attempt));
           }
         }
+        // Reloading runs this again; saving twice is safe (see above).
+        toast.error(t("Your match result could not be saved. Check your connection and reload this page."), {
+          duration: Infinity,
+        });
       } finally {
         savingRef.current = false;
       }
     })();
-  }, [markMatchSaved, matchSaved, roundPhase]);
+  }, [markMatchSaved, matchSaved, roundPhase, t]);
 
   return null;
 }

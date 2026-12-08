@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Loader2, Share2, Swords } from "lucide-react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/utils";
 import {
   cancelMatchSearch,
   joinChallenge,
@@ -56,7 +57,11 @@ export function ChallengeLobby({ sessionId, link, code, state, hostName, languag
   }, [router, sessionId, state]);
 
   async function copy(what: "link" | "code") {
-    await navigator.clipboard.writeText(what === "code" && code ? code : link);
+    // In-app browsers (LinkedIn, Instagram) often block the clipboard.
+    if (!(await copyText(what === "code" && code ? code : link))) {
+      toast.error(t("Could not copy. Your browser blocked it: copy the text by hand."));
+      return;
+    }
     setCopied(what);
     window.setTimeout(() => setCopied(null), 2_000);
   }

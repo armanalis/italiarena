@@ -94,9 +94,12 @@ export function FriendsPanel({ language, desktopOnly = false }: { language: Targ
   const challenges = friends.filter((row) => row.challenge_session_id);
   const waitingForYou = incoming.length + challenges.length;
 
-  function run(action: () => PromiseLike<unknown>) {
+  /** `action` resolves to Supabase's reply: an error shows a toast instead of nothing happening. */
+  function run(action: () => PromiseLike<{ error?: unknown } | void>, done?: string) {
     startTransition(async () => {
-      await action();
+      const result = await action();
+      if (result && result.error) toast.error(t("Something went wrong. Try again."));
+      else if (done) toast.success(done);
       await load();
     });
   }
@@ -215,7 +218,7 @@ export function FriendsPanel({ language, desktopOnly = false }: { language: Targ
                           type="button"
                           size="sm"
                           disabled={isPending}
-                          onClick={() => run(() => createClient().rpc("respond_friend_request", { p_requester: row.friend_id, p_accept: true }))}
+                          onClick={() => run(() => createClient().rpc("respond_friend_request", { p_requester: row.friend_id, p_accept: true }), t("You are now friends."))}
                         >
                           {t("Accept")}
                         </Button>
@@ -224,7 +227,7 @@ export function FriendsPanel({ language, desktopOnly = false }: { language: Targ
                           size="sm"
                           variant="ghost"
                           disabled={isPending}
-                          onClick={() => run(() => createClient().rpc("respond_friend_request", { p_requester: row.friend_id, p_accept: false }))}
+                          onClick={() => run(() => createClient().rpc("respond_friend_request", { p_requester: row.friend_id, p_accept: false }), t("Request declined."))}
                         >
                           {t("Decline")}
                         </Button>
@@ -252,9 +255,10 @@ export function FriendsPanel({ language, desktopOnly = false }: { language: Targ
                             disabled={isPending}
                             onClick={() =>
                               run(async () => {
-                                await createClient().rpc("remove_friend", { p_other: row.friend_id });
+                                const result = await createClient().rpc("remove_friend", { p_other: row.friend_id });
                                 setConfirmRemove(null);
-                              })
+                                return result;
+                              }, t("Friend removed."))
                             }
                           >
                             {t("Remove")}
@@ -324,7 +328,7 @@ export function FriendsPanel({ language, desktopOnly = false }: { language: Targ
                         size="sm"
                         variant="ghost"
                         disabled={isPending}
-                        onClick={() => run(() => createClient().rpc("remove_friend", { p_other: row.friend_id }))}
+                        onClick={() => run(() => createClient().rpc("remove_friend", { p_other: row.friend_id }), t("Request cancelled."))}
                       >
                         {t("Cancel")}
                       </Button>

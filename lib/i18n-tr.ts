@@ -1216,4 +1216,11 @@ export const TR: Record<string, string> = {
   "Nice win! Want your name on the leaderboard?": "Güzel galibiyet! Adın sıralamada olsun mu?",
   "Create a free account to pick your username and compete with players at your level.": "Kullanıcı adını seçmek ve kendi seviyendeki oyuncularla yarışmak için ücretsiz hesap oluştur.",
   "Next up": "Sıradaki",
+  "Your answer did not reach the server. Check your connection.": "Cevabın sunucuya ulaşmadı. İnternet bağlantını kontrol et.",
+  "Your match result could not be saved. Check your connection and reload this page.": "Maç sonucun kaydedilemedi. Bağlantını kontrol edip bu sayfayı yenile.",
+  "Something went wrong. Try again.": "Bir şeyler ters gitti. Tekrar dene.",
+  "Could not copy. Your browser blocked it: copy the text by hand.": "Kopyalanamadı. Tarayıcın engelledi: metni elle kopyala.",
+  "Request declined.": "İstek reddedildi.",
+  "Friend removed.": "Arkadaş çıkarıldı.",
+  "Request cancelled.": "İstek iptal edildi.",
 };

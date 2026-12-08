@@ -22,6 +22,8 @@ import { useServerMatchSync } from "@/hooks/useServerMatchSync";
 import { useGameStore } from "@/store/useGameStore";
 import { REGULAR_MATCH_QUESTIONS, shouldStartTiebreaker } from "@/lib/match";
 import { isAnswerCorrect } from "@/lib/scoring";
+import { toast } from "sonner";
+import { useT } from "@/components/ui-language-provider";
 import type { CorrectAnswer, PublicQuestion } from "@/types/database.types";
 
 const ROUND_RESULT_TICK_MS = 100;
@@ -61,6 +63,7 @@ export function useGameLoop({
   serverPlaylist,
 }: UseGameLoopOptions) {
   const { play } = useGameAudio();
+  const t = useT();
   const supabaseRef = useRef(createClient());
   const supabase = supabaseRef.current;
   const isSyncLeader = !isBotMatch && localPlayerRole === "a";
@@ -194,8 +197,10 @@ export function useGameLoop({
           `[match-sync] answer write failed (attempt ${attempt}): ${error.message}`
         );
       }
+      // The reveal will count it as no answer: say why instead of a silent 0.
+      toast.error(t("Your answer did not reach the server. Check your connection."));
     },
-    [sessionId, supabase]
+    [sessionId, supabase, t]
   );
 
   /** Lock this player's answer locally and start the server write. */
