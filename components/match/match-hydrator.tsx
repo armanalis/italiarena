@@ -17,6 +17,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { useT } from "@/components/ui-language-provider";
 import { botDifficultyFromDisplayName } from "@/lib/bot";
 import {
   isMatchScoreState,
@@ -47,6 +49,7 @@ export function MatchHydrator({
   opponent,
   playlist,
 }: MatchHydratorProps) {
+  const t = useT();
   const hydrated = useGameStoreHydrated();
   const startMatch = useGameStore((state) => state.startMatch);
   const setupSessionRef = useRef<string | null>(null);
@@ -97,15 +100,34 @@ export function MatchHydrator({
         preservedDifficulty ??
         botDifficultyFromDisplayName(opponent.displayName);
 
+      // A failed read must not look like "no score yet": that would restart a
+      // resumed match from question 1. Retry, then tell the player.
       const supabase = createClient();
-      const { data: session } = await supabase
-        .from("game_sessions")
-        .select("score_state")
-        .eq("id", sessionId)
-        .maybeSingle();
-
-      if (cancelled) {
-        return;
+      let session: { score_state: unknown } | null = null;
+      for (let attempt = 0; ; attempt++) {
+        const { data, error } = await supabase
+          .from("game_sessions")
+          .select("score_state")
+          .eq("id", sessionId)
+          .maybeSingle();
+        if (cancelled) {
+          return;
+        }
+        if (!error) {
+          session = data;
+          break;
+        }
+        if (attempt === 2) {
+          console.error("Bot match score_state read failed", error);
+          toast.error(
+            t("Your match could not be loaded. Check your connection and reload this page.")
+          );
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+        if (cancelled) {
+          return;
+        }
       }
 
       setupSessionRef.current = sessionId;
@@ -191,7 +213,7 @@ export function MatchHydrator({
     return () => {
       cancelled = true;
     };
-  }, [hydrated, opponent, playlist, sessionId, startMatch]);
+  }, [hydrated, opponent, playlist, sessionId, startMatch, t]);
 
   return null;
 }

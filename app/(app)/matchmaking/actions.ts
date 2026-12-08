@@ -593,7 +593,7 @@ export async function offerRematch(
   }
 
   const admin = createAdminClient();
-  const { data: linked } = await admin
+  const { data: linked, error: linkError } = await admin
     .from("game_sessions")
     .update({ rematch_session_id: created.sessionId })
     .eq("id", previousSessionId)
@@ -601,15 +601,25 @@ export async function offerRematch(
     .select("id")
     .maybeSingle();
 
+  if (linkError) {
+    console.error("Rematch link failed", linkError);
+    await admin.from("game_sessions").delete().eq("id", created.sessionId);
+    return { success: false, error: "A rematch is not available for this match." };
+  }
+
   if (!linked) {
     // Both screens saw "both" at once and the other one linked first: use theirs.
     await admin.from("game_sessions").delete().eq("id", created.sessionId);
-    const { data: previous } = await admin
+    const { data: previous, error: previousError } = await admin
       .from("game_sessions")
       .select("rematch_session_id")
       .eq("id", previousSessionId)
       .single();
-    return { success: true, sessionId: previous?.rematch_session_id ?? null };
+    if (previousError || !previous?.rematch_session_id) {
+      console.error("Rematch lookup failed", previousError);
+      return { success: false, error: "A rematch is not available for this match." };
+    }
+    return { success: true, sessionId: previous.rematch_session_id };
   }
 
   return { success: true, sessionId: created.sessionId };

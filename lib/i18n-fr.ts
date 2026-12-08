@@ -1051,6 +1051,7 @@ export const FR: Record<string, string> = {
   "Next up": "Ensuite",
   "Your answer did not reach the server. Check your connection.": "Ta réponse n'est pas arrivée au serveur. Vérifie ta connexion.",
   "Your match result could not be saved. Check your connection and reload this page.": "Le résultat de ta partie n'a pas pu être enregistré. Vérifie ta connexion et recharge cette page.",
+  "Your match could not be loaded. Check your connection and reload this page.": "Ta partie n'a pas pu être chargée. Vérifie ta connexion et recharge cette page.",
   "Something went wrong. Try again.": "Quelque chose s'est mal passé. Réessaie.",
   "Could not copy. Your browser blocked it: copy the text by hand.": "Copie impossible. Ton navigateur l'a bloquée : copie le texte à la main.",
   "Request declined.": "Demande refusée.",
