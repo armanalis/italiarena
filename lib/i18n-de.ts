@@ -826,6 +826,8 @@ export const DE: Record<string, string> = {
   "Signing in with Google...": "Anmeldung mit Google...",
   "Signing in...": "Anmeldung läuft...",
   "Starting...": "Startet...",
+  "Too many guests from this network right now. Try again in a few minutes, or sign up.": "Gerade sind zu viele Gäste aus diesem Netzwerk da. Versuch es in ein paar Minuten noch einmal oder registriere dich.",
+  "Could not start a guest session. Try again.": "Die Gastsitzung konnte nicht gestartet werden. Versuch es noch einmal.",
   "Submissions are reviewed before going live. You have 1 pending.": "Einreichungen werden vor der Veröffentlichung geprüft. Du hast 1 offene.",
   "Submissions are reviewed before going live. You have {n} pending.": "Einreichungen werden vor der Veröffentlichung geprüft. Du hast {n} offene.",
   "Submit for review": "Zur Prüfung einreichen",

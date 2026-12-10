@@ -826,6 +826,8 @@ export const FR: Record<string, string> = {
   "Signing in with Google...": "Connexion avec Google...",
   "Signing in...": "Connexion...",
   "Starting...": "Démarrage...",
+  "Too many guests from this network right now. Try again in a few minutes, or sign up.": "Trop d'invités depuis ce réseau en ce moment. Réessaie dans quelques minutes ou inscris-toi.",
+  "Could not start a guest session. Try again.": "Impossible de démarrer la session invité. Réessaie.",
   "Submissions are reviewed before going live. You have 1 pending.": "Les propositions sont vérifiées avant publication. Tu en as 1 en attente.",
   "Submissions are reviewed before going live. You have {n} pending.": "Les propositions sont vérifiées avant publication. Tu en as {n} en attente.",
   "Submit for review": "Soumettre pour vérification",

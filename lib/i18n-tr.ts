@@ -857,6 +857,8 @@ export const TR: Record<string, string> = {
   "Signing in with Google...": "Google ile giriş yapılıyor...",
   "Signing in...": "Giriş yapılıyor...",
   "Starting...": "Başlıyor...",
+  "Too many guests from this network right now. Try again in a few minutes, or sign up.": "Şu an bu ağdan çok fazla misafir var. Birkaç dakika sonra tekrar dene ya da kaydol.",
+  "Could not start a guest session. Try again.": "Misafir oturumu başlatılamadı. Tekrar dene.",
   "Submissions are reviewed before going live. You have 1 pending.": "Gönderiler yayına girmeden önce incelenir. Bekleyen 1 gönderin var.",
   "Submissions are reviewed before going live. You have {n} pending.": "Gönderiler yayına girmeden önce incelenir. Bekleyen {n} gönderin var.",
   "Submit for review": "İncelemeye gönder",
