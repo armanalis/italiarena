@@ -12,6 +12,9 @@ import { isMatchSyncState, type MatchSyncState } from "@/lib/match-sync";
 import type { CorrectAnswer, PublicQuestion } from "@/types/database.types";
 
 const CLOCK_SAMPLES = 3;
+/** When every sample fails: about 7 more tries over 7 s, then 0 as a last resort. */
+const CLOCK_MAX_TRIES = 10;
+const CLOCK_RETRY_MS = 1000;
 
 export async function fetchServerTimeMs(
   supabase: SupabaseClient
@@ -34,7 +37,18 @@ export async function estimateClockOffsetMs(
   let bestRtt = Number.POSITIVE_INFINITY;
   let bestOffset = 0;
 
-  for (let sample = 0; sample < CLOCK_SAMPLES; sample += 1) {
+  // While no sample has worked, keep asking (1 s apart) instead of returning
+  // 0: a guessed 0 puts a wrong phone clock straight onto the round timer.
+  for (
+    let sample = 0;
+    sample < CLOCK_SAMPLES ||
+    (bestRtt === Number.POSITIVE_INFINITY && sample < CLOCK_MAX_TRIES);
+    sample += 1
+  ) {
+    if (sample >= CLOCK_SAMPLES) {
+      await new Promise((resolve) => setTimeout(resolve, CLOCK_RETRY_MS));
+    }
+
     const t0 = Date.now();
     const serverNow = await fetchServerTimeMs(supabase);
     const rtt = Date.now() - t0;

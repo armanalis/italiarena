@@ -20,7 +20,12 @@ const fetchUserRow = cache(async (userId: string) => {
     .eq("id", userId)
     .maybeSingle();
 
-  return error ? null : data;
+  // Throw, never return null: null means "no profile yet" and would send an
+  // onboarded player (even mid-match) to onboarding after one failed read.
+  if (error) {
+    throw new Error(`[auth] profile read failed: ${error.message}`);
+  }
+  return data;
 });
 
 export function isGuestUser(profile: UserProfile) {
@@ -113,11 +118,18 @@ export async function getPostAuthPathForUser(
   supabase: SupabaseClient,
   user: User
 ): Promise<"/" | "/onboarding" | "/guest"> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("users")
     .select("target_language, proficiency_level, is_guest, email")
     .eq("id", user.id)
     .maybeSingle();
+
+  // A failed read is not "no profile": send nobody to setup on a hiccup. The
+  // page reads the profile again and shows the error page if it still fails.
+  if (error) {
+    console.error(`[auth] post-auth profile read failed: ${error.message}`);
+    return "/";
+  }
 
   if (data?.target_language && data?.proficiency_level) {
     return "/";

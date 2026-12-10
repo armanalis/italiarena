@@ -25,6 +25,8 @@ const NEW_GUEST: Profile = { ...NEW_PLAYER, is_guest: true, email: `guest-${GUES
 
 /** What the fake Supabase answers for the visitor of the current case. */
 let visitor: { user: AuthUser; profile: Profile } | null = null;
+/** The profile read fails, like a statement timeout when the database is busy. */
+let failProfileRead = false;
 
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = String(input instanceof Request ? input.url : input);
@@ -34,6 +36,9 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
     return visitor ? json(visitor.user) : json({ message: "no user" }, 401);
   }
   if (url.includes("/rest/v1/users")) {
+    if (failProfileRead) {
+      return json({ code: "57014", message: "canceling statement due to statement timeout" }, 500);
+    }
     return json(visitor ? [visitor.profile] : []);
   }
   if (url.includes("/auth/v1/logout")) {
@@ -119,6 +124,20 @@ async function main() {
     assert.equal((await visit("/stats", newGuest)).to, "/guest");
     assert.equal((await visit("/onboarding", newGuest)).to, "/guest");
     assert.equal((await visit("/guest", newGuest)).to, "pass");
+  });
+
+  await check("a failed profile read is not \"no profile\": nobody is sent to onboarding or guest setup", async () => {
+    const logError = console.error;
+    console.error = () => {};
+    failProfileRead = true;
+    try {
+      assert.equal((await visit("/stats", player)).to, "pass");
+      assert.equal((await visit("/stats", newGuest)).to, "pass");
+      assert.equal((await visit("/login", player)).to, "/");
+    } finally {
+      failProfileRead = false;
+      console.error = logError;
+    }
   });
 
   await check("an unconfirmed email is signed out and sent to login, where the page is served (no loop)", async () => {

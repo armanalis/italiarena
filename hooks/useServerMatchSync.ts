@@ -604,8 +604,9 @@ export function useServerMatchSync({
         return;
       }
 
-      matchStartedRef.current = true;
-      await leaderStartRound(0);
+      // Set only on success: after 3 failed publishes the 600 ms interval tries
+      // again; a publish that landed despite the error shows up as sync above.
+      matchStartedRef.current = await leaderStartRound(0);
     } finally {
       startingRef.current = false;
     }
