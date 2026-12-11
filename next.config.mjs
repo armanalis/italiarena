@@ -14,7 +14,8 @@ const nextConfig = {
   },
   experimental: {
     staleTimes: {
-      dynamic: 30,
+      // 0: games save from the browser, so a cached page would show an old board.
+      dynamic: 0,
       static: 180,
     },
   },
