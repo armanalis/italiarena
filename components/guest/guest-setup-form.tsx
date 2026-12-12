@@ -104,7 +104,7 @@ export function GuestSetupForm({ defaultLanguage }: GuestSetupFormProps = {}) {
               {t("Guests cannot contribute questions to the community pool — sign up for a full account to submit.")}
             </li>
             <li>
-              {t("Sign up later to save progress and pick your own username.")}{" "}
+              {t("A guest account can't be opened again, so its progress is lost.")}{" "}
               <Link
                 href={privacyHref(uiLanguage)}
                 className="font-medium text-primary underline-offset-4 hover:underline"

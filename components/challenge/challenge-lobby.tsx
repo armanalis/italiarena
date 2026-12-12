@@ -16,6 +16,7 @@ import { useT } from "@/components/ui-language-provider";
 
 type ChallengeLobbyProps = {
   sessionId: string;
+  expiresAt: number;
   link: string;
   /** Six digits a friend can type on their Play page; null if not available. */
   code: string | null;
@@ -30,11 +31,24 @@ const JOIN_POLL_MS = 3_000;
 /** Failed checks in a row before the host is told (keeps trying). */
 const FAILS_BEFORE_TOAST = 3;
 
-export function ChallengeLobby({ sessionId, link, code, state, hostName, language, level }: ChallengeLobbyProps) {
+export function ChallengeLobby({ sessionId, expiresAt, link, code, state: initialState, hostName, language, level }: ChallengeLobbyProps) {
   const router = useRouter();
   const t = useT();
   const [isPending, startTransition] = useTransition();
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
+  const [closed, setClosed] = useState(false);
+  const state = closed ? "closed" : initialState;
+
+  useEffect(() => {
+    if (state !== "host" && state !== "guest") return;
+    const expiry = window.setTimeout(() => {
+      setClosed(true);
+      // A friend may have joined since the last poll, just before expiry.
+      // The page still redirects participants of an active match.
+      if (state === "host") router.refresh();
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(expiry);
+  }, [expiresAt, router, state]);
 
   // Host: go to the match as soon as the friend joins.
   useEffect(() => {
@@ -44,30 +58,42 @@ export function ChallengeLobby({ sessionId, link, code, state, hostName, languag
 
     const supabase = createClient();
     let fails = 0;
-    const interval = window.setInterval(async () => {
+    let stopped = false;
+    let timer = window.setTimeout(poll, JOIN_POLL_MS);
+    async function poll() {
       const { data, error } = await supabase
         .from("game_sessions")
         .select("status")
         .eq("id", sessionId)
         .maybeSingle();
+      if (stopped) return;
       if (error) {
         fails += 1;
         if (fails === FAILS_BEFORE_TOAST) {
           toast.error(t("Cannot reach the server. Check your connection; still trying…"), { id: "challenge-poll" });
         }
-        return;
+      } else {
+        if (fails >= FAILS_BEFORE_TOAST) {
+          toast.dismiss("challenge-poll");
+        }
+        fails = 0;
+        if (data?.status === "active") {
+          router.replace(`/match/${sessionId}`);
+          return;
+        }
+        if (data?.status !== "waiting") {
+          setClosed(true);
+          return;
+        }
       }
-      if (fails >= FAILS_BEFORE_TOAST) {
-        toast.dismiss("challenge-poll");
-      }
-      fails = 0;
-      if (data?.status === "active") {
-        window.clearInterval(interval);
-        router.replace(`/match/${sessionId}`);
-      }
-    }, JOIN_POLL_MS);
+      timer = window.setTimeout(poll, JOIN_POLL_MS);
+    }
 
-    return () => window.clearInterval(interval);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      if (fails >= FAILS_BEFORE_TOAST) toast.dismiss("challenge-poll");
+    };
   }, [router, sessionId, state, t]);
 
   async function copy(what: "link" | "code") {
@@ -103,8 +129,12 @@ export function ChallengeLobby({ sessionId, link, code, state, hostName, languag
 
   function cancel() {
     startTransition(async () => {
-      await cancelMatchSearch(sessionId);
-      router.replace("/");
+      const result = await cancelMatchSearch(sessionId);
+      if (!result.success) {
+        toast.error(t(result.error));
+        return;
+      }
+      router.replace(result.status === "active" ? `/match/${sessionId}` : "/");
     });
   }
 

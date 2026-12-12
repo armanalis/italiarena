@@ -7,7 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/utils/supabase/middleware";
 import { clearSupabaseCookies } from "@/utils/supabase/route-handler";
 import { getPostAuthPathForUser } from "@/lib/auth";
-import { isEmailVerifiedUser } from "@/lib/guest-auth";
+import { isEmailVerifiedUser, isGuestAuthUser } from "@/lib/guest-auth";
 
 /**
  * Pages of the signed-in app. "/" is not here: it is the Arena for players
@@ -191,8 +191,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(resetUrl);
   }
 
-  // Signed-in users on /login normally bounce away — except right after password reset.
+  // Guest signup links may be prefetched. Keep the session until a new one replaces it.
   if ((pathname === "/login" || pathname === "/guest") && user) {
+    if (pathname === "/login" && request.nextUrl.searchParams.get("mode") === "signup" && isGuestAuthUser(user)) {
+      return supabaseResponse;
+    }
+
     const destination = await getPostAuthPathForUser(supabase, user);
 
     if (pathname === "/guest" && destination !== "/") {

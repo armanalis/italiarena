@@ -25,6 +25,7 @@ const NEW_GUEST: Profile = { ...NEW_PLAYER, is_guest: true, email: `guest-${GUES
 
 /** What the fake Supabase answers for the visitor of the current case. */
 let visitor: { user: AuthUser; profile: Profile } | null = null;
+let logoutRequests = 0;
 /** The profile read fails, like a statement timeout when the database is busy. */
 let failProfileRead = false;
 
@@ -42,6 +43,7 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
     return json(visitor ? [visitor.profile] : []);
   }
   if (url.includes("/auth/v1/logout")) {
+    logoutRequests += 1;
     return new Response(null, { status: 204 });
   }
   throw new Error(`unexpected request: ${url}`);
@@ -64,12 +66,15 @@ function sessionCookie(user: AuthUser) {
 async function visit(
   path: string,
   who: { user: AuthUser; profile: Profile } | null,
-  extra: { cookie?: string; headers?: Record<string, string> } = {}
+  extra: { cookie?: string; headers?: Record<string, string>; method?: "POST" } = {}
 ) {
   visitor = who;
   const cookie = [who ? sessionCookie(who.user) : null, extra.cookie].filter(Boolean).join("; ");
   const response = await proxy(
-    new NextRequest(`${SITE}${path}`, { headers: { ...(cookie ? { cookie } : {}), ...extra.headers } })
+    new NextRequest(`${SITE}${path}`, {
+      method: extra.method,
+      headers: { ...(cookie ? { cookie } : {}), ...extra.headers },
+    })
   );
   const location = response.headers.get("location");
   if (!location) {
@@ -124,6 +129,23 @@ async function main() {
     assert.equal((await visit("/stats", newGuest)).to, "/guest");
     assert.equal((await visit("/onboarding", newGuest)).to, "/guest");
     assert.equal((await visit("/guest", newGuest)).to, "pass");
+  });
+
+  await check("guests can open and submit signup without losing their session on prefetch", async () => {
+    const guest = { user: GUEST, profile: { ...ONBOARDED, is_guest: true, email: NEW_GUEST.email } };
+    const signup = "/login?mode=signup";
+    const before = logoutRequests;
+    const prefetch = await visit(signup, guest, { headers: { RSC: "1", "Next-Router-Prefetch": "1" } });
+    assert.equal(prefetch.to, "pass");
+    assert.equal(prefetch.response.cookies.has("sb-proxytest-auth-token"), false);
+    assert.equal((await visit(signup, guest)).to, "pass");
+    assert.equal((await visit(signup, guest, { method: "POST", headers: { "Next-Action": "validate" } })).to, "pass");
+    assert.equal(logoutRequests, before);
+    assert.equal((await visit("/login", guest)).to, "/");
+    assert.equal((await visit(signup, newGuest)).to, "pass");
+    assert.equal((await visit(signup, null)).to, "pass");
+    assert.equal((await visit(signup, player)).to, "/?mode=signup");
+    assert.equal((await visit(signup, newPlayer)).to, "/onboarding?mode=signup");
   });
 
   await check("a failed profile read is not \"no profile\": nobody is sent to onboarding or guest setup", async () => {

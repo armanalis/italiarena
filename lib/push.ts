@@ -5,8 +5,11 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { hasArticleGame, hasIndefiniteGame } from "@/lib/articles";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import { APP_NAME, SUPPORT_EMAIL } from "@/lib/legal";
+import { mapWithConcurrency } from "@/lib/map-with-concurrency";
 import { reviewMinutes } from "@/lib/review";
 import { translator, type Translate } from "@/lib/i18n";
+
+export { mapWithConcurrency };
 
 export type PushPayload = {
   title: string;
@@ -266,36 +269,6 @@ export async function sendPushToSubscription(
 
     return { ok: false, gone, error: message };
   }
-}
-
-/**
- * Runs tasks with a cap on how many are in flight at once. Unbounded
- * Promise.all would open one socket per subscription, which a large audience
- * turns into a self-inflicted burst against FCM and Apple.
- */
-export async function mapWithConcurrency<T, R>(
-  items: readonly T[],
-  limit: number,
-  task: (item: T) => Promise<R>
-): Promise<R[]> {
-  if (items.length === 0) return [];
-
-  const results = new Array<R>(items.length);
-  let cursor = 0;
-
-  async function worker() {
-    for (;;) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= items.length) return;
-      results[index] = await task(items[index]);
-    }
-  }
-
-  const workerCount = Math.max(1, Math.min(limit, items.length));
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
-
-  return results;
 }
 
 /** Devices per user sent in parallel. Users rarely have more than a handful. */

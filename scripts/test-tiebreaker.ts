@@ -8,6 +8,7 @@ import {
   parseQuestionPlaylist,
 } from "../lib/session-playlist";
 import { determineWinner } from "../lib/scoring";
+import { useGameStore } from "../store/useGameStore";
 import type { QuestionActive } from "../types/database.types";
 
 function fakeQuestion(id: string, index: number): QuestionActive {
@@ -24,21 +25,6 @@ function fakeQuestion(id: string, index: number): QuestionActive {
     correct_answer: "A",
     explanation: null,
     random_float: 0.5,
-  };
-}
-
-function startTiebreakerRoundState(state: {
-  playlist: QuestionActive[];
-  currentQuestionIndex: number;
-  tiebreakerUsed: boolean;
-  roundPhase: string;
-}, question: QuestionActive) {
-  return {
-    playlist: [...state.playlist, question],
-    tiebreakerQuestion: question,
-    tiebreakerUsed: true,
-    currentQuestionIndex: state.playlist.length,
-    roundPhase: "topic_reveal" as const,
   };
 }
 
@@ -117,14 +103,17 @@ check("startTiebreakerRound appends an 11th question and moves to index 10", () 
   const playlist = Array.from({ length: 10 }, (_, i) =>
     fakeQuestion(`q-${i}`, i)
   );
-  const before = {
+  useGameStore.setState({
     playlist,
     currentQuestionIndex: 9,
     tiebreakerUsed: false,
     roundPhase: "round_result",
-  };
+    playerAAnswer: { answer: "C", responseTimeMs: 1200 },
+  });
   const tiebreaker = fakeQuestion("q-tie", 10);
-  const after = startTiebreakerRoundState(before, tiebreaker);
+  useGameStore.getState().startTiebreakerRound(tiebreaker);
+  const after = useGameStore.getState();
+  assert.equal(after.playerAAnswer, null);
 
   assert.equal(after.playlist.length, 11);
   assert.equal(after.currentQuestionIndex, 10);

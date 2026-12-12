@@ -4,8 +4,8 @@
 import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
-import { useRouter } from "next/navigation";
 import { useActionRedirect } from "@/hooks/use-action-redirect";
+import { navigateTo } from "@/lib/client-navigation";
 import { ArrowLeft, Lock, Mail, Sparkles, UserRound } from "lucide-react";
 import { ItalianBrandIcon } from "@/components/italian-brand-icon";
 import { APP_NAME, PRIVACY_FOOTER_NOTICE, privacyHref } from "@/lib/legal";
@@ -69,10 +69,15 @@ function SubmitButton({
   );
 }
 
-export function LoginForm({ initialMode = "signin" }: { initialMode?: AuthMode }) {
+export function LoginForm({
+  initialMode = "signin",
+  guestSignup = false,
+}: {
+  initialMode?: AuthMode;
+  guestSignup?: boolean;
+}) {
   const t = useT();
   const uiLanguage = useUiLanguage();
-  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [signInSuccess, setSignInSuccess] = useState<string | null>(null);
   const [clientAuthError, setClientAuthError] = useState<string | null>(null);
@@ -145,7 +150,8 @@ export function LoginForm({ initialMode = "signin" }: { initialMode?: AuthMode }
         }
 
         if (result.redirectTo) {
-          router.push(result.redirectTo);
+          // Reload the layout with the new account, not the cached guest session.
+          navigateTo(result.redirectTo);
           return;
         }
 
@@ -196,7 +202,9 @@ export function LoginForm({ initialMode = "signin" }: { initialMode?: AuthMode }
               ? t("Enter your email and we'll send you a reset link.")
               : isResend
                 ? t("Enter your email and we'll send a fresh verification link.")
-                : t("Practice English, Italian, German, Spanish, Danish or French through quick, real-time sessions with others at your level.")}
+                : guestSignup
+                  ? `${t("You're in guest mode.")} ${t("A guest account can't be opened again, so its progress is lost.")}`
+                  : t("Practice English, Italian, German, Spanish, Danish or French through quick, real-time sessions with others at your level.")}
           </p>
         </div>
 
@@ -396,7 +404,7 @@ export function LoginForm({ initialMode = "signin" }: { initialMode?: AuthMode }
             />
           </form>
 
-          {!isEmailOnly && (
+          {!isEmailOnly && !guestSignup && (
             <p className="text-center text-sm text-muted-foreground">
               {t("Just want to play with friends?")}{" "}
               <Link

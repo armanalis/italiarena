@@ -1,8 +1,17 @@
 import { nounQuestion, type ArticleNoun } from "@/lib/articles";
-import { createAdminClientOrNull } from "@/utils/supabase/admin";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { translator, type UiLanguage } from "@/lib/i18n";
 import { dictionaryFor } from "@/lib/i18n-server";
 import type { QuestionActive } from "@/types/database.types";
+
+// PostgREST sends .in() in the URL. Keep even UUID lists well below URL and row limits.
+function* idBatches<T>(ids: T[]) {
+  const unique = [...new Set(ids)];
+  const size = 100;
+  for (let i = 0; i < unique.length; i += size) {
+    yield unique.slice(i, i + size);
+  }
+}
 
 /**
  * Server-only: questions INCLUDING correct_answer, read with the service role
@@ -13,25 +22,26 @@ export async function resolveQuestionsWithAnswers(
   ids: string[]
 ): Promise<Map<string, QuestionActive>> {
   const byId = new Map<string, QuestionActive>();
-  const admin = createAdminClientOrNull();
-  if (!admin || ids.length === 0) {
-    return byId;
-  }
+  if (!ids.length) return byId;
+  const admin = createAdminClient();
 
-  const uniqueIds = [...new Set(ids)];
-  const [{ data: active }, { data: flagged }] = await Promise.all([
-    admin.from("questions_active").select("*").in("id", uniqueIds),
-    admin.from("questions_flagged").select("*").in("id", uniqueIds),
-  ]);
+  for (const batch of idBatches(ids)) {
+    const [active, flagged] = await Promise.all([
+      admin.from("questions_active").select("*").in("id", batch),
+      admin.from("questions_flagged").select("*").in("id", batch),
+    ]);
+    if (active.error) throw new Error(active.error.message);
+    if (flagged.error) throw new Error(flagged.error.message);
 
-  for (const question of active ?? []) {
-    byId.set(question.id, question as QuestionActive);
-  }
+    for (const question of active.data) {
+      byId.set(question.id, question as QuestionActive);
+    }
 
-  for (const question of flagged ?? []) {
-    if (!byId.has(question.id)) {
-      const { report_count: _reportCount, ...rest } = question;
-      byId.set(question.id, rest as QuestionActive);
+    for (const question of flagged.data) {
+      if (!byId.has(question.id)) {
+        const { report_count: _reportCount, ...rest } = question;
+        byId.set(question.id, rest as QuestionActive);
+      }
     }
   }
 
@@ -47,14 +57,15 @@ export async function resolveNounQuestions(
   uiLanguage: UiLanguage = "en"
 ): Promise<Map<number, QuestionActive>> {
   const byId = new Map<number, QuestionActive>();
-  const admin = createAdminClientOrNull();
-  if (!admin || ids.length === 0) {
-    return byId;
-  }
-  const { data } = await admin.from("article_nouns").select("*").in("id", [...new Set(ids)]);
+  if (!ids.length) return byId;
+  const admin = createAdminClient();
   const t = translator(dictionaryFor(uiLanguage));
-  for (const noun of (data ?? []) as ArticleNoun[]) {
-    byId.set(noun.id, nounQuestion(noun, t, uiLanguage));
+  for (const batch of idBatches(ids)) {
+    const { data, error } = await admin.from("article_nouns").select("*").in("id", batch);
+    if (error) throw new Error(error.message);
+    for (const noun of data as ArticleNoun[]) {
+      byId.set(noun.id, nounQuestion(noun, t, uiLanguage));
+    }
   }
   return byId;
 }

@@ -32,8 +32,11 @@ export function addDays(date: string, days: number): string {
 }
 
 /** "YYYY-MM-DD" from a shared link. Anything else is ignored. */
-export function isIsoDate(value: string | undefined): value is string {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+export function isIsoDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  // Date parsing can silently roll February 30 into March.
+  const day = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
 
 /** "6 Nov": the puzzle's own day, whatever the device's time zone. */
@@ -191,6 +194,7 @@ export async function playWordle(
   date: string,
   guess: string | null
 ): Promise<WordleTurnResult> {
+  if (!isIsoDate(date)) return { ok: false, error: ERRORS.no_such_puzzle };
   const { data, error } = await supabase.rpc("wordle_turn", {
     p_level: level,
     p_date: date,

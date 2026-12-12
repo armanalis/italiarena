@@ -11,8 +11,8 @@
  * locally via `startMatch`, then rehydrate cumulative scores (and the next
  * question index) from `game_sessions.score_state` so a refresh cannot wipe
  * the point process. A refresh mid-question resumes that question's clock
- * from `score_state.activeRound`; an answer locked before the refresh is not
- * saved, so the player answers again against the time that is left.
+ * from `score_state.activeRound`; the reveal uses the server's original
+ * lock even if the player answers again after the refresh.
  */
 "use client";
 
@@ -177,7 +177,7 @@ export function MatchHydrator({
 
       // Refreshed mid-question (question 1 included): keep the original
       // clock running.
-      const { clock, questionIndex: nextIndex } = plan;
+      const clock = plan.kind === "resume" ? plan.clock : null;
       const roundState = clock
         ? {
             roundPhase: "playing" as const,
@@ -185,7 +185,7 @@ export function MatchHydrator({
             timeRemaining: getRoundTimeRemainingSec(clock.startedAt),
           }
         : {
-            roundPhase: "topic_reveal" as const,
+            roundPhase: plan.kind === "advance" ? "round_result" as const : "topic_reveal" as const,
             roundStartedAt: null,
             ...FRESH_ROUND_TIMER_STATE,
           };
@@ -198,10 +198,23 @@ export function MatchHydrator({
         isBotMatch: true,
         botDifficulty,
         ...patch,
-        currentQuestionIndex: nextIndex,
+        currentQuestionIndex: plan.questionIndex,
         ...roundState,
-        playerAAnswer: null,
-        playerBAnswer: null,
+        playerAAnswer: (() => {
+          if (plan.kind !== "advance") return null;
+          const last = score.roundReviews.at(-1);
+          return {
+            answer: last?.byRole?.a.selectedAnswer ?? last?.selectedAnswer ?? null,
+            responseTimeMs: null,
+          };
+        })(),
+        playerBAnswer: (() => {
+          if (plan.kind !== "advance") return null;
+          const byRole = score.roundReviews.at(-1)?.byRole;
+          return byRole
+            ? { answer: byRole.b.selectedAnswer, responseTimeMs: null }
+            : null;
+        })(),
         matchWinner: null,
         matchSaved: false,
         tiebreakerQuestion: null,

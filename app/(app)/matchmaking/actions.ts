@@ -18,23 +18,24 @@ import {
   extractQuestionIds,
   parseQuestionPlaylist,
 } from "@/lib/session-playlist";
-import { resolveQuestionsByIds } from "@/lib/resolve-match-questions";
+import { resolveMatchPlaylist, retryMatchRead } from "@/lib/resolve-match-questions";
+import { SEARCH_ERROR, type CancelResult, type SearchResult } from "@/lib/match-search";
 import type { GameSession, GameSessionInsert, PublicQuestion } from "@/types/database.types";
 import type { UserProfile } from "@/lib/types";
 
-type MatchmakingSuccess = {
+type BotMatch = {
   sessionId: string;
-  status: "waiting" | "active";
+  status: "active";
   playlist: PublicQuestion[];
   opponent: {
     id: string;
     isGhost: boolean;
     displayName: string;
-  } | null;
+  };
 };
 
-type MatchmakingResult =
-  | { success: true; data: MatchmakingSuccess }
+type BotMatchResult =
+  | { success: true; data: BotMatch }
   | { success: false; error: string };
 
 /**
@@ -71,20 +72,7 @@ export async function getPlayerDisplayName(userId: string): Promise<string> {
   return typeof data === "string" && data.trim() ? data.trim() : "Player";
 }
 
-/**
- * Playlist questions WITHOUT answers, in playlist order — this is what reaches
- * the browser. Quarantined ones too: a question pulled from play mid-match must
- * keep its round, or every later round shows the wrong question.
- */
-async function fetchQuestionsByIds(ids: string[]): Promise<PublicQuestion[]> {
-  const byId = await resolveQuestionsByIds(await createClient(), ids);
-  return ids.flatMap((id) => byId.get(id) ?? []);
-}
-
-async function resolveSessionQuestions(questionIds: string[]) {
-  // Without a sudden-death question appended as an 11th entry.
-  return (await fetchQuestionsByIds(questionIds)).slice(0, REGULAR_MATCH_QUESTIONS);
-}
+const MATCH_LOAD_ERROR = "Your match could not be loaded. Check your connection and reload this page.";
 
 async function markQuestionsSeen(userId: string, questionIds: string[]) {
   if (questionIds.length === 0) {
@@ -160,12 +148,12 @@ async function generateMatchQuestions(
     recentIds,
     seenIds
   );
-  const regular = await fetchQuestionsByIds(picked.map((question) => question.id));
-
-  if (regular.length < REGULAR_MATCH_QUESTIONS) {
+  if (picked.length < REGULAR_MATCH_QUESTIONS) {
     throw new Error(insufficientQuestionsMessage(language, level));
   }
 
+  const regular = await resolveMatchPlaylist(supabase, picked.map((question) => question.id));
+  if (!regular) throw new Error(MATCH_LOAD_ERROR);
   return regular;
 }
 
@@ -214,18 +202,38 @@ async function abandonOwnWaitingSession(
   supabase: Awaited<ReturnType<typeof createClient>>,
   sessionId: string,
   playerId: string
-) {
-  await supabase
+): Promise<CancelResult> {
+  const { data: cancelled, error } = await supabase
     .from("game_sessions")
     .update({ status: "abandoned" })
     .eq("id", sessionId)
     .eq("player_a_id", playerId)
-    .eq("status", "waiting");
+    .eq("status", "waiting")
+    .select("id")
+    .maybeSingle();
+
+  if (error) return { success: false, error: SEARCH_ERROR };
+  if (cancelled) return { success: true, status: "cancelled", sessionId };
+
+  // A concurrent join may have won the conditional update. A zero-row write
+  // alone says nothing about whether it is safe to offer a bot.
+  const { data: current, error: readError } = await supabase
+    .from("game_sessions")
+    .select("status")
+    .eq("id", sessionId)
+    .eq("player_a_id", playerId)
+    .maybeSingle();
+  if (readError || !current) return { success: false, error: SEARCH_ERROR };
+  if (current.status === "active") return { success: true, status: "active", sessionId };
+  if (current.status === "abandoned") return { success: true, status: "cancelled", sessionId };
+  return { success: false, error: SEARCH_ERROR };
 }
 
+// The match page loads and validates the complete playlist once, just as for
+// challenges. A failed question read must never turn a join back into a search.
 export async function searchForMatch(
   existingSessionId?: string | null
-): Promise<MatchmakingResult> {
+): Promise<SearchResult> {
   const auth = await getAuthenticatedProfile();
   if ("error" in auth) {
     return { success: false, error: auth.error };
@@ -244,38 +252,20 @@ export async function searchForMatch(
   if (existingSessionId) {
     const { data: existingSession, error } = await supabase
       .from("game_sessions")
-      .select("*")
+      .select("id, status, player_a_id, created_at")
       .eq("id", existingSessionId)
+      .eq("is_private", false)
       .maybeSingle();
 
     if (error) {
-      return { success: false, error: error.message };
+      return { success: false, error: SEARCH_ERROR };
     }
 
     if (existingSession) {
       if (existingSession.status === "active") {
-        const playlist = await resolveSessionQuestions(
-          extractQuestionIds(existingSession.question_playlist)
-        );
-        const opponentId = existingSession.player_b_id;
-        const isGhost = opponentId === GHOST_PLAYER_ID;
-
         return {
           success: true,
-          data: {
-            sessionId: existingSession.id,
-            status: "active",
-            playlist,
-            opponent: opponentId
-              ? {
-                  id: opponentId,
-                  isGhost,
-                  displayName: isGhost
-                    ? GHOST_PLAYER_NAME
-                    : await getPlayerDisplayName(opponentId),
-                }
-              : null,
-          },
+          data: { sessionId: existingSession.id, status: "active" },
         };
       }
 
@@ -304,14 +294,15 @@ export async function searchForMatch(
     staleCleanup = staleCleanup.neq("id", ownWaitingSession.id);
   }
 
-  await staleCleanup;
+  const { error: cleanupError } = await staleCleanup;
+  if (cleanupError) return { success: false, error: SEARCH_ERROR };
 
   // Always look for an older open lobby to join. If both players create a session
   // at the same time, the one with the newer session joins the older host.
   // Only fresh lobbies qualify — see JOINABLE_SESSION_MAX_AGE_MS.
   let openSessionQuery = supabase
     .from("game_sessions")
-    .select("*")
+    .select("id")
     .eq("status", "waiting")
     .eq("is_private", false)
     .eq("language", language)
@@ -336,10 +327,21 @@ export async function searchForMatch(
     await openSessionQuery.maybeSingle();
 
   if (openError) {
-    return { success: false, error: openError.message };
+    return { success: false, error: SEARCH_ERROR };
   }
 
   if (openSession) {
+    // Close our own lobby first. If someone just claimed it we already have
+    // an opponent and must not join a second match.
+    if (ownWaitingSession) {
+      const result = await abandonOwnWaitingSession(supabase, ownWaitingSession.id, profile.id);
+      if (!result.success) return result;
+      if (result.status === "active") {
+        return { success: true, data: { sessionId: result.sessionId, status: "active" } };
+      }
+      ownWaitingSession = null;
+    }
+
     const { data: joinedSession, error: joinError } = await supabase
       .from("game_sessions")
       .update({
@@ -349,53 +351,25 @@ export async function searchForMatch(
       .eq("id", openSession.id)
       .eq("status", "waiting")
       .is("player_b_id", null)
-      .select("*")
+      .select("id")
       .maybeSingle();
 
     if (joinError) {
-      return { success: false, error: joinError.message };
+      return { success: false, error: SEARCH_ERROR };
     }
 
     if (joinedSession) {
-      if (ownWaitingSession) {
-        await abandonOwnWaitingSession(
-          supabase,
-          ownWaitingSession.id,
-          profile.id
-        );
-      }
-
-      const playlist = await resolveSessionQuestions(
-        extractQuestionIds(joinedSession.question_playlist)
-      );
-
       return {
         success: true,
-        data: {
-          sessionId: joinedSession.id,
-          status: "active",
-          playlist,
-          opponent: {
-            id: joinedSession.player_a_id,
-            isGhost: false,
-            displayName: await getPlayerDisplayName(joinedSession.player_a_id),
-          },
-        },
+        data: { sessionId: joinedSession.id, status: "active" },
       };
     }
   }
 
   if (ownWaitingSession) {
-    // Still waiting: the lobby polls this every 1.5 s and reads the questions
-    // only once the match is active, so they are not fetched here.
     return {
       success: true,
-      data: {
-        sessionId: ownWaitingSession.id,
-        status: "waiting",
-        playlist: [],
-        opponent: null,
-      },
+      data: { sessionId: ownWaitingSession.id, status: "waiting" },
     };
   }
 
@@ -406,19 +380,14 @@ export async function searchForMatch(
 
   return {
     success: true,
-    data: {
-      sessionId: created.sessionId,
-      status: "waiting",
-      playlist: created.playlist,
-      opponent: null,
-    },
+    data: { sessionId: created.sessionId, status: "waiting" },
   };
 }
 
 /** Creates an active session against the ghost opponent in one step (Play vs bot). */
 export async function startBotMatch(
   difficulty: BotDifficulty = "medium"
-): Promise<MatchmakingResult> {
+): Promise<BotMatchResult> {
   const auth = await getAuthenticatedProfile();
   if ("error" in auth) {
     return { success: false, error: auth.error };
@@ -654,47 +623,41 @@ export async function joinChallengeByCode(code: string): Promise<ChallengeResult
 }
 
 export async function cancelMatchSearch(
-  sessionId?: string | null
-): Promise<{ success: true } | { success: false; error: string }> {
+  sessionId: string
+): Promise<CancelResult> {
   const auth = await getAuthenticatedProfile();
   if ("error" in auth) {
     return { success: false, error: auth.error };
   }
 
-  if (!sessionId) {
-    return { success: true };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("game_sessions")
-    .update({ status: "abandoned" })
-    .eq("id", sessionId)
-    .eq("player_a_id", auth.profile.id)
-    .eq("status", "waiting");
-
-  if (error) {
-    return { success: false, error: error.message };
-  }
-
-  return { success: true };
+  if (!sessionId) return { success: false, error: SEARCH_ERROR };
+  return abandonOwnWaitingSession(await createClient(), sessionId, auth.profile.id);
 }
 
 export async function getMatchSession(sessionId: string) {
   const auth = await getAuthenticatedProfile();
   if ("error" in auth) {
-    return { success: false as const, error: auth.error };
+    return { success: false as const, error: auth.error, retryable: false };
   }
 
   const supabase = await createClient();
-  const { data: session, error } = await supabase
-    .from("game_sessions")
-    .select("*")
-    .eq("id", sessionId)
-    .maybeSingle();
+  // Wrap the row so a clean miss (null) is not retried like a transport failure.
+  const read = await retryMatchRead(async () => {
+    const { data, error } = await supabase
+      .from("game_sessions")
+      .select("*")
+      .eq("id", sessionId)
+      .maybeSingle();
+    return error ? null : { row: data };
+  });
 
-  if (error || !session) {
-    return { success: false as const, error: error?.message ?? "Session not found." };
+  if (!read) {
+    return { success: false as const, error: MATCH_LOAD_ERROR, retryable: true };
+  }
+
+  const session = read.row;
+  if (!session) {
+    return { success: false as const, error: "You are not part of this match.", retryable: false };
   }
 
   const isParticipant =
@@ -702,19 +665,19 @@ export async function getMatchSession(sessionId: string) {
     session.player_b_id === auth.profile.id;
 
   if (!isParticipant) {
-    return { success: false as const, error: "You are not part of this match." };
+    return { success: false as const, error: "You are not part of this match.", retryable: false };
   }
 
-  const { questionIds, sync: matchSync } = parseQuestionPlaylist(
-    session.question_playlist
-  );
-  // Full playlist (no slice): a sudden-death tiebreaker question may have
-  // been appended as an 11th entry mid-match. The questions count as seen
-  // once the match is on screen (a reload marks them again, harmlessly).
-  const [playlist] = await Promise.all([
-    fetchQuestionsByIds(questionIds),
-    session.status === "active" ? markQuestionsSeen(auth.profile.id, questionIds) : null,
-  ]);
+  // Include sudden death on refresh. Never mount the game loop with a hole
+  // in the playlist, or mark unseen questions as seen after a failed read.
+  const playlist = session.status === "waiting"
+    ? []
+    : await resolveMatchPlaylist(supabase, session.question_playlist);
+  if (!playlist) {
+    return { success: false as const, error: MATCH_LOAD_ERROR, retryable: true };
+  }
+  const { questionIds, sync: matchSync } = parseQuestionPlaylist(session.question_playlist);
+  if (session.status === "active") await markQuestionsSeen(auth.profile.id, questionIds);
   const opponentId =
     session.player_a_id === auth.profile.id
       ? session.player_b_id

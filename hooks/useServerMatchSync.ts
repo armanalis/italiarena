@@ -16,7 +16,7 @@ import {
   type MatchScoreState,
 } from "@/lib/match-score-state";
 import { refreshDashboardAfterMatch } from "@/app/(app)/settings/actions";
-import { createClient } from "@/utils/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   MATCH_SYNC_VERSION,
   isMatchAnswerRecord,
@@ -35,11 +35,11 @@ import type { PublicQuestion } from "@/types/database.types";
 
 // Backup only: realtime already triggers an immediate poll on every row change.
 const POLL_MS = 1_500;
-const LEADER_START_RETRY_MS = 600;
 const WRITE_ATTEMPTS = 3;
 
 type UseServerMatchSyncOptions = {
   sessionId: string;
+  supabase: SupabaseClient;
   isLeader: boolean;
   /** This player's side of the session; score documents hold both. */
   localPlayerRole: "a" | "b";
@@ -74,12 +74,13 @@ type UseServerMatchSyncOptions = {
  * The question index is monotonic: clients never move backwards, and a client
  * already showing the round result for the current index is never yanked back.
  *
- * REFRESH: score_state is bootstrapped before the first poll. If the sync
+ * REFRESH: the first successful poll restores score_state before sync. If the sync
  * cursor still points at a round that score_state already resolved, we resume
  * the result screen instead of replaying the question (v8).
  */
 export function useServerMatchSync({
   sessionId,
+  supabase,
   isLeader,
   localPlayerRole,
   serverPlaylist,
@@ -114,14 +115,8 @@ export function useServerMatchSync({
   });
 
   const flipTimerRef = useRef<number | null>(null);
-  const matchStartedRef = useRef(false);
-  const startingRef = useRef(false);
   const refreshingPlaylistRef = useRef(false);
   const initializedSessionRef = useRef<string | null>(null);
-  /** False until score_state bootstrap finishes so poll cannot race a wipe. */
-  const sessionReadyRef = useRef(false);
-  /** Bumped when bootstrap completes so the poll effect runs an immediate tick. */
-  const [sessionReadyGeneration, setSessionReadyGeneration] = useState(0);
   /**
    * Set when the session was abandoned before the end (a player left).
    * `result` is this player's forfeit result, null when it does not count.
@@ -130,7 +125,6 @@ export function useServerMatchSync({
     result: "win" | "loss" | null;
     points: number;
   } | null>(null);
-  const supabaseRef = useRef(createClient());
   /** localClock + clockOffset ≈ serverClock. null until estimated. */
   const clockOffsetRef = useRef<number | null>(null);
   /** Guards against firing a second resolve_match_round call before the first returns. */
@@ -181,7 +175,7 @@ export function useServerMatchSync({
       questionBank: Record<string, PublicQuestion>
     ): Promise<boolean> => {
       const live = useGameStore.getState();
-      if (questionIndex < live.playlist.length) {
+      if (questionIndex < live.playlist.length && live.playlist[questionIndex].id === questionIds[questionIndex]) {
         return true;
       }
 
@@ -201,10 +195,7 @@ export function useServerMatchSync({
         }
         refreshingPlaylistRef.current = true;
         try {
-          const fetched = await resolveQuestionsByIds(
-            supabaseRef.current,
-            missingIds
-          );
+          const fetched = await resolveQuestionsByIds(supabase, missingIds);
           for (const [id, question] of fetched) {
             byId.set(id, question);
           }
@@ -213,13 +204,13 @@ export function useServerMatchSync({
         }
       }
 
-      const nextPlaylist = questionIds
-        .map((id) => byId.get(id))
-        .filter((question): question is PublicQuestion => Boolean(question));
-
-      if (nextPlaylist.length <= questionIndex) {
-        return false;
+      const nextPlaylist: PublicQuestion[] = [];
+      for (const id of questionIds) {
+        const question = byId.get(id);
+        if (!question) return false;
+        nextPlaylist.push(question);
       }
+      if (useGameStore.getState().gameSessionId !== live.gameSessionId) return false;
 
       const tiebreaker = nextPlaylist[questionIndex] ?? null;
       useGameStore.setState({
@@ -233,7 +224,7 @@ export function useServerMatchSync({
       });
       return true;
     },
-    []
+    [supabase]
   );
 
   const applySync = useCallback(
@@ -520,11 +511,8 @@ export function useServerMatchSync({
       }
 
       for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
-        const result = await publishMatchSync(
-          supabaseRef.current,
-          sessionIdRef.current,
-          { questionIndex, phase: "round" }
-        );
+        const result = await publishMatchSync(supabase, sessionId, { questionIndex, phase: "round" });
+        if (sessionId !== useGameStore.getState().gameSessionId) return false;
         if (result.success) {
           applySync(result.sync, result.serverNow);
           return true;
@@ -536,7 +524,7 @@ export function useServerMatchSync({
 
       return false;
     },
-    [applySync]
+    [applySync, sessionId, supabase]
   );
 
   const leaderFinishMatch = useCallback(async () => {
@@ -548,11 +536,8 @@ export function useServerMatchSync({
     const questionIndex = useGameStore.getState().currentQuestionIndex;
 
     for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt += 1) {
-      const result = await publishMatchSync(
-        supabaseRef.current,
-        sessionIdRef.current,
-        { questionIndex, phase: "match_finished" }
-      );
+      const result = await publishMatchSync(supabase, sessionId, { questionIndex, phase: "match_finished" });
+      if (sessionId !== useGameStore.getState().gameSessionId) return false;
       if (result.success) {
         applySync(result.sync, result.serverNow);
         return true;
@@ -563,143 +548,7 @@ export function useServerMatchSync({
     }
 
     return false;
-  }, [applySync, clearFlipTimer]);
-
-  /** Host: start round 0 once the opponent has joined the session row. */
-  const ensureMatchStarted = useCallback(async () => {
-    if (!isLeaderRef.current || matchStartedRef.current || startingRef.current) {
-      return;
-    }
-
-    const live = useGameStore.getState();
-    if (
-      live.roundPhase === "match_finished" ||
-      live.status === "finished" ||
-      live.matchWinner !== null
-    ) {
-      matchStartedRef.current = true;
-      return;
-    }
-
-    startingRef.current = true;
-    try {
-      const { data: session, error } = await supabaseRef.current
-        .from("game_sessions")
-        .select("status, player_b_id, question_playlist")
-        .eq("id", sessionIdRef.current)
-        .maybeSingle();
-
-      if (error || !session) {
-        return;
-      }
-
-      const { sync } = parseQuestionPlaylist(session.question_playlist);
-      if (sync) {
-        // Already started (e.g. host refreshed) — the poll loop resumes it.
-        matchStartedRef.current = true;
-        return;
-      }
-
-      if (!session.player_b_id || session.status !== "active") {
-        return;
-      }
-
-      // Set only on success: after 3 failed publishes the 600 ms interval tries
-      // again; a publish that landed despite the error shows up as sync above.
-      matchStartedRef.current = await leaderStartRound(0);
-    } finally {
-      startingRef.current = false;
-    }
-  }, [leaderStartRound]);
-
-  // Authoritative playlist + clean slate, exactly once per session id.
-  // Await score_state before releasing the poll loop so a refresh restores
-  // points/reviews first, then the sync cursor — never 0–0 then a wrong replay.
-  useEffect(() => {
-    if (!enabled || serverPlaylist.length === 0) {
-      return;
-    }
-
-    if (initializedSessionRef.current === sessionId) {
-      // Never shrink a mid-match playlist — sudden-death may have appended Q11.
-      // Never clobber an in-progress or finished review with SSR playlist alone.
-      const live = useGameStore.getState();
-      if (
-        live.roundPhase === "match_finished" ||
-        live.status === "finished" ||
-        live.matchWinner !== null
-      ) {
-        return;
-      }
-      if (serverPlaylist.length > live.playlist.length) {
-        useGameStore.setState({ playlist: serverPlaylist });
-      }
-      return;
-    }
-
-    initializedSessionRef.current = sessionId;
-    sessionReadyRef.current = false;
-    console.log(
-      `[match-sync ${MATCH_SYNC_VERSION}] init session=${sessionId} leader=${isLeader}`
-    );
-
-    let cancelled = false;
-
-    const bootstrap = async () => {
-      const { data: session } = await supabaseRef.current
-        .from("game_sessions")
-        .select("score_state")
-        .eq("id", sessionId)
-        .maybeSingle();
-
-      if (cancelled) {
-        return;
-      }
-
-      const score = isMatchScoreState(session?.score_state)
-        ? scoreStateForRole(session.score_state, localPlayerRoleRef.current)
-        : null;
-      const scorePatch = score ? scoreStateToStorePatch(score) : {};
-
-      useGameStore.setState({
-        gameSessionId: sessionId,
-        playlist: serverPlaylist,
-        currentQuestionIndex: score?.matchFinished
-          ? Math.max(0, score.resolvedThroughIndex)
-          : 0,
-        roundPhase: score?.matchFinished ? "match_finished" : "waiting",
-        playerAAnswer: null,
-        playerBAnswer: null,
-        roundStartedAt: null,
-        ...FRESH_ROUND_TIMER_STATE,
-        playerAScore: 0,
-        playerBScore: 0,
-        playerAResponseTimes: [],
-        playerBResponseTimes: [],
-        lastRoundPointsA: 0,
-        lastRoundPointsB: 0,
-        matchWinner: null,
-        tiebreakerUsed: false,
-        tiebreakerQuestion: null,
-        roundReviews: [],
-        ...scorePatch,
-      });
-
-      if (score && !score.matchFinished) {
-        applyScoreState(score);
-      }
-
-      sessionReadyRef.current = true;
-      setSessionReadyGeneration((value) => value + 1);
-    };
-
-    void bootstrap();
-
-    return () => {
-      cancelled = true;
-      sessionReadyRef.current = false;
-    };
-  }, [applyScoreState, enabled, isLeader, serverPlaylist, sessionId]);
+  }, [applySync, clearFlipTimer, sessionId, supabase]);
 
   // Estimate the offset between this device's clock and the server clock
   // that stamps roundStartedAt. Min-RTT sample wins; runs once per session.
@@ -711,7 +560,7 @@ export function useServerMatchSync({
     let cancelled = false;
 
     const estimate = async () => {
-      const offset = await estimateClockOffsetMs(supabaseRef.current);
+      const offset = await estimateClockOffsetMs(supabase);
       if (!cancelled) {
         clockOffsetRef.current = offset;
       }
@@ -722,25 +571,24 @@ export function useServerMatchSync({
     return () => {
       cancelled = true;
     };
-  }, [enabled, sessionId]);
+  }, [enabled, sessionId, supabase]);
 
   // Both players poll the database — single source of truth. This reads
   // Supabase DIRECTLY (never a server action — see the header comment).
   // A realtime subscription on the row triggers an immediate extra tick so
   // round changes and answers usually land well under the poll interval.
   useEffect(() => {
-    if (!enabled) {
+    if (!enabled || !serverPlaylist.length) {
       return;
     }
 
-    const supabase = supabaseRef.current;
     let cancelled = false;
     let loggedFailure = false;
     let inFlight = false;
     let closed = false;
 
     const tick = async () => {
-      if (inFlight || closed || !sessionReadyRef.current) {
+      if (inFlight || closed || cancelled) {
         return;
       }
       inFlight = true;
@@ -748,8 +596,8 @@ export function useServerMatchSync({
       try {
         const { data: session, error } = await supabase
           .from("game_sessions")
-          .select("status, question_playlist, answer_a, answer_b, score_state")
-          .eq("id", sessionIdRef.current)
+          .select("status, player_b_id, question_playlist, answer_a, answer_b, score_state")
+          .eq("id", sessionId)
           .maybeSingle();
 
         if (cancelled) {
@@ -767,6 +615,16 @@ export function useServerMatchSync({
         }
 
         loggedFailure = false;
+
+        const freshScore = isMatchScoreState(session.score_state)
+          ? scoreStateForRole(session.score_state, localPlayerRoleRef.current)
+          : null;
+        // A cancelled read never marks a session ready. Strict Mode and
+        // refreshed props can restart polling without wiping a live round.
+        if (initializedSessionRef.current !== sessionId) {
+          useGameStore.getState().restoreServerMatch(sessionId, serverPlaylist, freshScore);
+          initializedSessionRef.current = sessionId;
+        }
 
         // A player left (Exit) or the stale-session sweep closed the match:
         // every write is now refused, so stop polling instead of retrying
@@ -805,9 +663,6 @@ export function useServerMatchSync({
           return;
         }
 
-        const freshScore = isMatchScoreState(session.score_state)
-          ? scoreStateForRole(session.score_state, localPlayerRoleRef.current)
-          : null;
         applyScoreState(freshScore);
 
         // Saved and shown: nothing in the row changes any more, so the result
@@ -823,6 +678,12 @@ export function useServerMatchSync({
         const { questionIds, sync, questionBank } = parseQuestionPlaylist(
           session.question_playlist
         );
+        // Publish from the same snapshot we just restored. A failed publish
+        // retries on the next poll; a lost response already has a sync cursor.
+        if (!sync && isLeader && session.status === "active" && session.player_b_id && !freshScore?.matchFinished) {
+          await leaderStartRound(0);
+          return;
+        }
         const clockOffset = clockOffsetRef.current;
 
         // Both locked answers are visible in the DB for the currently
@@ -875,10 +736,8 @@ export function useServerMatchSync({
               questionIds,
               questionBank
             );
-            if (
-              !covered &&
-              sync.questionIndex >= useGameStore.getState().playlist.length
-            ) {
+            if (cancelled) return;
+            if (!covered) {
               if (
                 useGameStore.getState().roundPhase !== "tiebreaker_loading" &&
                 useGameStore.getState().roundPhase !== "match_finished"
@@ -958,25 +817,12 @@ export function useServerMatchSync({
     clearFlipTimer,
     enabled,
     ensurePlaylistCoversIndex,
+    isLeader,
+    leaderStartRound,
     sessionId,
-    sessionReadyGeneration,
+    serverPlaylist,
+    supabase,
   ]);
-
-  // Host kicks off round 0 as soon as the opponent appears in the row.
-  useEffect(() => {
-    if (!enabled || !isLeader) {
-      return;
-    }
-
-    void ensureMatchStarted();
-    const interval = window.setInterval(() => {
-      void ensureMatchStarted();
-    }, LEADER_START_RETRY_MS);
-
-    return () => {
-      window.clearInterval(interval);
-    };
-  }, [enabled, ensureMatchStarted, isLeader, sessionId]);
 
   return {
     leaderStartRound,

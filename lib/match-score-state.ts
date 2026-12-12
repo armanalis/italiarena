@@ -250,6 +250,7 @@ export function readActiveRoundClock(
 export type BotResumePlan =
   | { kind: "fresh" }
   | { kind: "finished" }
+  | { kind: "advance"; questionIndex: number }
   | { kind: "resume"; questionIndex: number; clock: ActiveRoundClock | null };
 
 /**
@@ -272,8 +273,14 @@ export function planBotMatchResume(
     return { kind: "fresh" };
   }
 
-  if (score.matchFinished || nextIndex >= playlistLength) {
+  if (score.matchFinished) {
     return { kind: "finished" };
+  }
+
+  // The last reveal is saved before the result countdown. The host must
+  // still request sudden death or commit the final score after a reload.
+  if (nextIndex >= playlistLength) {
+    return { kind: "advance", questionIndex: score.resolvedThroughIndex };
   }
 
   return { kind: "resume", questionIndex: nextIndex, clock };

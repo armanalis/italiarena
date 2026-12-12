@@ -7,7 +7,7 @@ import {
   emptyCategoryProgress,
   normalizeCategoryProgress,
 } from "@/lib/category-progress";
-import type { MatchRoundReview } from "@/lib/match-score-state";
+import { scoreStateToStorePatch, type MatchRoundReview, type MatchScoreState } from "@/lib/match-score-state";
 import { ROUND_DURATION_SEC } from "@/lib/match-timing";
 import { getOptionText } from "@/lib/resolve-match-questions";
 import { safeLocalStorage } from "@/lib/safe-storage";
@@ -79,6 +79,7 @@ type GameStoreActions = {
   setHasHydrated: (value: boolean) => void;
   setSearching: () => void;
   setSessionId: (sessionId: string) => void;
+  restoreServerMatch: (sessionId: string, playlist: PublicQuestion[], score: MatchScoreState | null) => void;
   startMatch: (payload: {
     gameSessionId: string;
     opponent: GameOpponent;
@@ -97,11 +98,9 @@ type GameStoreActions = {
   lockLocalAnswer: (answer: CorrectAnswer | null, responseTimeMs: number | null) => void;
   lockOpponentAnswer: (answer: CorrectAnswer | null, responseTimeMs: number | null) => void;
   /** Scores the current round once the server has revealed its answer. */
-  resolveRound: (correctAnswer: CorrectAnswer) => void;
+  resolveRound: (correctAnswer: CorrectAnswer, local: LockedAnswer, opponent: LockedAnswer | null) => void;
   advanceToNextRound: () => void;
-  setPlaying: () => void;
-  finishMatch: () => void;
-  markMatchSaved: () => void;
+  markMatchSaved: (sessionId: string) => void;
   reset: () => void;
 };
 
@@ -205,6 +204,15 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           ...gameplayDefaults,
         }),
       setSessionId: (sessionId) => set({ gameSessionId: sessionId }),
+      restoreServerMatch: (sessionId, playlist, score) =>
+        set({
+          ...getGameplayReset(),
+          gameSessionId: sessionId,
+          playlist,
+          status: "playing",
+          currentQuestionIndex: score?.matchFinished ? Math.max(0, score.resolvedThroughIndex) : 0,
+          ...(score && scoreStateToStorePatch(score)),
+        }),
       startMatch: ({ gameSessionId, opponent, playlist, botDifficulty = null }) =>
         set({
           gameSessionId,
@@ -212,6 +220,7 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           opponent,
           playlist,
           ...getGameplayReset(),
+          isBotMatch: opponent.isGhost,
           categoryProgress: emptyCategoryProgress(),
           roundPhase: opponent.isGhost ? "topic_reveal" : "waiting",
           botDifficulty: opponent.isGhost ? botDifficulty ?? "medium" : null,
@@ -277,7 +286,7 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           set({ playerAAnswer: locked });
         }
       },
-      resolveRound: (correctAnswer) => {
+      resolveRound: (correctAnswer, local, opponent) => {
         const state = get();
         const question = state.playlist[state.currentQuestionIndex];
         if (!question) {
@@ -295,8 +304,11 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           return;
         }
 
-        const answerA = state.playerAAnswer;
-        const answerB = state.playerBAnswer;
+        // The reveal includes the first locked time, even if a reload led to
+        // a second click on exactly the same letter.
+        const localRole = state.localPlayerRole;
+        const answerA = localRole === "a" ? local : opponent;
+        const answerB = localRole === "b" ? local : opponent;
 
         const correctA = isAnswerCorrect(answerA?.answer ?? null, correctAnswer);
         const correctB = isAnswerCorrect(answerB?.answer ?? null, correctAnswer);
@@ -314,9 +326,7 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           nextBResponseTimes.push(answerB.responseTimeMs);
         }
 
-        const localRole = state.localPlayerRole;
-        const localAnswer =
-          localRole === "a" ? answerA?.answer ?? null : answerB?.answer ?? null;
+        const localAnswer = local.answer;
         const localPoints = localRole === "a" ? pointsA : pointsB;
         const wasCorrect = isAnswerCorrect(localAnswer, correctAnswer);
         const nextCategoryProgress = normalizeCategoryProgress(
@@ -347,6 +357,8 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
 
         set({
           roundPhase: "round_result",
+          playerAAnswer: answerA,
+          playerBAnswer: answerB,
           playerAScore: state.playerAScore + pointsA,
           playerBScore: state.playerBScore + pointsB,
           playerAResponseTimes: nextAResponseTimes,
@@ -384,9 +396,9 @@ export const useGameStore = create<GameStoreState & GameStoreActions>()(
           lastRoundPointsB: 0,
         });
       },
-      setPlaying: () => set({ status: "playing" }),
-      finishMatch: () => set({ status: "finished", roundPhase: "match_finished" }),
-      markMatchSaved: () => set({ matchSaved: true }),
+      markMatchSaved: (sessionId) => {
+        if (get().gameSessionId === sessionId) set({ matchSaved: true });
+      },
       reset: () => set({ ...initialState, hasHydrated: true }),
     }),
     {

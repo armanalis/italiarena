@@ -426,8 +426,20 @@ export function useGameLoop({
     scheduleRoundResultCountdown();
   }, [clearRoundTimer, scheduleRoundResultCountdown]);
 
+  // A reload during the last bot reveal has no finalizeRound callback left.
+  const scheduleRoundResultCountdownRef = useRef(scheduleRoundResultCountdown);
+  scheduleRoundResultCountdownRef.current = scheduleRoundResultCountdown;
+
+  // Run the same countdown as a live reveal, including the tiebreaker check.
+  useEffect(() => {
+    if (!isBotMatch || roundPhase !== "round_result") return;
+    scheduleRoundResultCountdownRef.current();
+    return clearResultTimer;
+  }, [clearResultTimer, currentQuestionIndex, isBotMatch, roundPhase]);
+
   const serverSync = useServerMatchSync({
     sessionId,
+    supabase,
     isLeader: isSyncLeader,
     localPlayerRole,
     serverPlaylist,
@@ -511,54 +523,42 @@ export function useGameLoop({
     const questionIndex = useGameStore.getState().currentQuestionIndex;
 
     void (async () => {
-      const reveal = await fetchRoundReveal(questionIndex);
-      const live = useGameStore.getState();
-      // The match may have moved on while the reveal was in flight; never
-      // score a newer round with this round's answer.
-      if (
-        !reveal ||
-        live.currentQuestionIndex !== questionIndex ||
-        live.roundPhase !== "playing"
-      ) {
-        return;
-      }
+      try {
+        const reveal = await fetchRoundReveal(questionIndex);
+        const live = useGameStore.getState();
+        // The match may have moved on while the reveal was in flight; never
+        // score a newer round with this round's answer.
+        if (
+          !reveal ||
+          live.currentQuestionIndex !== questionIndex ||
+          live.roundPhase !== "playing"
+        ) {
+          return;
+        }
 
-      const localKey = live.localPlayerRole === "a" ? "playerAAnswer" : "playerBAnswer";
-      const opponentKey = live.localPlayerRole === "a" ? "playerBAnswer" : "playerAAnswer";
-      const local = live[localKey];
-      const opponent = live[opponentKey];
+        const opponent = live.localPlayerRole === "a" ? live.playerBAnswer : live.playerAAnswer;
 
-      // The server's copy of our answer is the one that counts (it differs
-      // only if a refresh made us answer twice).
-      const patch: Partial<Pick<typeof live, "playerAAnswer" | "playerBAnswer">> = {};
-      if (reveal.selectedAnswer !== (local?.answer ?? null)) {
-        patch[localKey] = {
-          answer: reveal.selectedAnswer,
-          responseTimeMs: reveal.selectedResponseTimeMs,
-        };
-      }
-      // The opponent's pick stays on the server until ours is locked (a bot's
-      // is decided there); fill it in now. An opponent that never locked
-      // (responseTimeMs null) timed out.
-      if (opponent?.responseTimeMs != null) {
-        patch[opponentKey] = {
-          answer: isBotMatch ? reveal.botAnswer : reveal.opponentAnswer,
-          responseTimeMs: opponent.responseTimeMs,
-        };
-      }
-      if (Object.keys(patch).length > 0) {
-        useGameStore.setState(patch);
-      }
+        play(
+          isAnswerCorrect(reveal.selectedAnswer, reveal.correctAnswer)
+            ? "correct"
+            : "incorrect"
+        );
 
-      play(
-        isAnswerCorrect(reveal.selectedAnswer, reveal.correctAnswer)
-          ? "correct"
-          : "incorrect"
-      );
-
-      resolveRound(reveal.correctAnswer);
-      void botRef.current?.persistScores();
-      scheduleRoundResultCountdown();
+        resolveRound(
+          reveal.correctAnswer,
+          { answer: reveal.selectedAnswer, responseTimeMs: reveal.selectedResponseTimeMs },
+          opponent?.responseTimeMs != null
+            ? { answer: isBotMatch ? reveal.botAnswer : reveal.opponentAnswer, responseTimeMs: opponent.responseTimeMs }
+            : opponent
+        );
+        void botRef.current?.persistScores();
+        if (!isBotMatch) scheduleRoundResultCountdown();
+      } finally {
+        // Early exits (moved on / null reveal) must not leave finalize stuck closed.
+        if (useGameStore.getState().roundPhase === "playing") {
+          resolvingRef.current = false;
+        }
+      }
     })();
   }, [
     clearTimers,

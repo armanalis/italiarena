@@ -1,6 +1,8 @@
 /** Active match — synced game loop with scoring, bots, audio, and haptics. */
 import { getT } from "@/lib/i18n-server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { MatchResultRecorder } from "@/components/match/match-result-recorder";
 import { GameLoop } from "@/components/match/game-loop";
 import { HowToPlay } from "@/components/how-to-play";
@@ -23,7 +25,21 @@ export default async function MatchPage({ params }: MatchPageProps) {
   const result = await getMatchSession(sessionIdFromRoute);
 
   if (!result.success) {
-    redirect("/");
+    if (!result.retryable) redirect("/");
+    const t = await getT();
+    return (
+      <main className="flex flex-1 items-center justify-center p-4">
+        <div className="glass-panel max-w-md space-y-4 p-6 text-center">
+          <p role="alert">{t(result.error)}</p>
+          <form method="get" className="flex flex-wrap justify-center gap-2">
+            <Button type="submit">{t("Try again")}</Button>
+            <Button asChild variant="outline">
+              <Link href="/">{t("Back to the Arena")}</Link>
+            </Button>
+          </form>
+        </div>
+      </main>
+    );
   }
 
   const { sessionId, status, playlist, opponent, localPlayerRole } = result.data;

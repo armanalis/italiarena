@@ -16,11 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-type ResetStatsButtonProps = {
-  hasStats: boolean;
-};
-
-export function ResetStatsButton({ hasStats }: ResetStatsButtonProps) {
+export function ResetStatsButton() {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -46,7 +42,7 @@ export function ResetStatsButton({ hasStats }: ResetStatsButtonProps) {
           type="button"
           variant="outline"
           className="min-h-11 gap-2"
-          disabled={!hasStats || isPending}
+          disabled={isPending}
         >
           <RotateCcw className="size-4" />
           {t("Reset stats")}

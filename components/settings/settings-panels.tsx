@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionRedirect } from "@/hooks/use-action-redirect";
@@ -87,20 +87,24 @@ function PreferenceToggle({
   onChange: (value: boolean) => void;
 }) {
   const t = useT();
+  const labelId = useId();
+  const descriptionId = useId();
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/20 px-4 py-3">
-      <div>
-        <p className="text-sm font-medium">{t(label)}</p>
-        <p className="text-xs text-muted-foreground">{t(description)}</p>
+      <div className="min-w-0">
+        <p id={labelId} className="text-sm font-medium">{t(label)}</p>
+        <p id={descriptionId} className="text-xs text-muted-foreground">{t(description)}</p>
       </div>
       <button
         type="button"
         role="switch"
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors",
+          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-transparent transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
           checked ? "bg-primary" : "bg-muted",
           disabled && "opacity-60"
         )}

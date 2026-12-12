@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getAuthUserId, getCurrentUserProfile } from "@/lib/auth";
 import { DEFAULT_LANGUAGE } from "@/lib/constants";
-import { cachedDashboardQuery, dashboardTag, revalidateLeaderboard, revalidateUserDashboard } from "@/lib/dashboard-cache";
+import { revalidateLeaderboard, revalidateUserDashboard } from "@/lib/dashboard-cache";
 import { NOUN_QUESTION_PREFIX } from "@/lib/articles";
 import { nextReview, REVIEWS_TO_LEARN } from "@/lib/review";
 import { italyToday } from "@/lib/wordle";
@@ -71,14 +71,9 @@ export async function getUserMistakes(): Promise<UserMistakeWithQuestion[]> {
   }
 
   const language = profile.target_language ?? DEFAULT_LANGUAGE;
-  // Read outside the cache (request data is not allowed inside) and part of its key.
   const [{ language: uiLanguage }, targetOnly] = await Promise.all([getUiLanguage(), getTargetOnlyQuestions()]);
-  return cachedDashboardQuery(
-    // v2: rows carry next_review_on; never serve a copy cached before it existed.
-    ["user-mistakes-v2", profile.id, language, uiLanguage, targetOnly ? "target" : "ui"],
-    dashboardTag(profile.id, "statistics"),
-    () => fetchUserMistakes(profile.id, language, uiLanguage, targetOnly)
-  );
+  // The full localized list can outgrow a Next Data Cache entry.
+  return fetchUserMistakes(language, uiLanguage, targetOnly);
 }
 
 export async function getReportedQuestionIds(): Promise<string[]> {
@@ -103,52 +98,48 @@ export async function getReportedQuestionIds(): Promise<string[]> {
 }
 
 async function fetchUserMistakes(
-  userId: string,
   language: string,
   uiLanguage: UiLanguage,
   targetOnly: boolean
 ): Promise<UserMistakeWithQuestion[]> {
+  type MistakeRow = Omit<UserMistakeWithQuestion, "question" | "question_id"> &
+    ({ question_id: string; noun_id: null } | { question_id: null; noun_id: number });
   const supabase = await createClient();
-
-  const { data, error } = await supabase
-    .from("user_mistakes")
-    .select("id, question_id, noun_id, selected_answer, practice_streak, next_review_on, last_mistaken_at")
-    .eq("user_id", userId)
-    .order("last_mistaken_at", { ascending: false });
-
-  if (error) throw new Error(error.message);
-  if (!data?.length) {
-    return [];
-  }
-
-  // A mistake is a quiz question or a missed article-game noun.
-  const [questionsById, nounsById] = await Promise.all([
-    resolveQuestionsWithAnswers(data.flatMap((row) => (row.question_id ? [row.question_id] : []))),
-    resolveNounQuestions(data.flatMap((row) => (row.noun_id ? [row.noun_id] : [])), uiLanguage),
-  ]);
-
+  const pageSize = 500;
   const results: UserMistakeWithQuestion[] = [];
+  let before: MistakeRow | undefined;
+  while (true) {
+    // Keep Postgres timestamp precision and break ties by id (one Sprint can save many).
+    const { data, error } = await supabase.rpc("get_my_mistakes_page", {
+      p_language: language,
+      p_before_at: before?.last_mistaken_at ?? null,
+      p_before_id: before?.id ?? null,
+      p_limit: pageSize,
+    });
+    if (error) throw new Error(error.message);
+    const rows: MistakeRow[] = Array.isArray(data) ? data : [];
+    const [questionsById, nounsById] = await Promise.all([
+      resolveQuestionsWithAnswers(rows.flatMap(row => row.question_id === null ? [] : [row.question_id])),
+      resolveNounQuestions(rows.flatMap(row => row.noun_id === null ? [] : [row.noun_id]), uiLanguage),
+    ]);
 
-  for (const row of data) {
-    const question = row.noun_id ? nounsById.get(row.noun_id) : questionsById.get(row.question_id);
-    if (!question || question.language !== language) {
-      continue;
+    for (const { question_id, noun_id, ...mistake } of rows) {
+      const question = noun_id === null ? questionsById.get(question_id) : nounsById.get(noun_id);
+      // The question can move or disappear between the page and answer reads.
+      if (!question || question.language !== language) continue;
+      results.push({
+        ...mistake,
+        question_id: question.id,
+        question: localizeQuestion(question, uiLanguage, targetOnly),
+      });
     }
 
-    results.push({
-      id: row.id,
-      question_id: question.id,
-      selected_answer: row.selected_answer as CorrectAnswer | null,
-      practice_streak: row.practice_streak,
-      next_review_on: row.next_review_on,
-      last_mistaken_at: row.last_mistaken_at,
-      question: localizeQuestion(question, uiLanguage, targetOnly),
-    });
+    if (rows.length < pageSize) return results;
+    before = rows[rows.length - 1];
   }
-
-  return results;
 }
 
+/** Legacy clients only. The RPC still validates the session but never replays mistakes. */
 export async function recordMatchMistakes(
   sessionId: string,
   mistakes: MatchMistakeInput[]
@@ -166,20 +157,12 @@ export async function recordMatchMistakes(
     return { success: false, error: "Not authenticated." };
   }
 
-  // The database only accepts questions from the caller's own finished match
-  // (record_match_mistakes), so this cannot be used to look up answers.
   const { error } = await supabase.rpc("record_match_mistakes", {
     p_session_id: sessionId,
     p_mistakes: mistakes,
   });
 
-  if (error) {
-    return { success: false, error: error.message };
-  }
-
-  revalidatePath("/stats");
-  revalidateUserDashboard(user.id);
-  return { success: true };
+  return error ? { success: false, error: error.message } : { success: true };
 }
 
 export async function submitMistakePracticeAnswer(
@@ -253,22 +236,11 @@ export async function resetPlayerStatistics(): Promise<ResetStatsResult> {
     return { success: false, error: "Not authenticated." };
   }
 
-  // player_stats/match_history are no longer directly writable by clients
-  // (database grants) — this RPC does the
-  // zero-out + history delete server-side instead.
+  // One transaction clears statistics, history and mistakes across all languages.
   const { error: resetError } = await supabase.rpc("reset_player_stats");
 
   if (resetError) {
     return { success: false, error: resetError.message };
-  }
-
-  const { error: mistakesError } = await supabase
-    .from("user_mistakes")
-    .delete()
-    .eq("user_id", user.id);
-
-  if (mistakesError) {
-    return { success: false, error: mistakesError.message };
   }
 
   revalidatePath("/stats");
