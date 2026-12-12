@@ -3,6 +3,7 @@
  * Run: npx tsx scripts/test-match-resume.ts
  */
 import assert from "node:assert/strict";
+import { useGameStore } from "../store/useGameStore";
 import { getRoundTimeRemainingSec } from "../lib/match-timer";
 import {
   buildMatchScoreState,
@@ -79,6 +80,7 @@ check("buildMatchScoreState tracks highest scored index", () => {
     tiebreakerUsed: false,
     roundPhase: "round_result",
     matchWinner: null,
+    roundStartedAt: null,
   });
   assert.equal(score.resolvedThroughIndex, 3);
   assert.equal(shouldResumeRoundResult(3, score.resolvedThroughIndex), true);
@@ -203,6 +205,32 @@ check("bot refresh after the last round shows the result", () => {
     planBotMatchResume(botDoc({ index: 9, reviews: 10, phase: "x", finished: true }), 10).kind,
     "finished"
   );
+});
+
+check("a saved last round still needs the normal advance until the server has a final score", () => {
+  const score = botDoc({ index: 9, reviews: 10, phase: "round_result" });
+  assert.deepEqual(planBotMatchResume(score, 10), { kind: "advance", questionIndex: 9 });
+  assert.deepEqual(planBotMatchResume({ ...score, playerAScore: 120 }, 10), { kind: "advance", questionIndex: 9 });
+  // The extra question may already have been appended when the reload happened.
+  assert.deepEqual(planBotMatchResume(score, 11), { kind: "resume", questionIndex: 10, clock: null });
+  const suddenDeath = botDoc({ index: 10, reviews: 11, phase: "round_result" });
+  assert.deepEqual(planBotMatchResume(suddenDeath, 11), { kind: "advance", questionIndex: 10 });
+});
+
+check("answering the same letter after a reload uses the first locked time for either player", () => {
+  for (const role of ["a", "b"] as const) {
+    const store = useGameStore.getState();
+    store.reset();
+    store.initGameplay({ localUserId: "player", localPlayerRole: role, isBotMatch: role === "a" });
+    useGameStore.setState({
+      playlist: [{ id: "q", question_text: "Q", category: "grammar", option_a: "Yes" } as never],
+    });
+    store.lockLocalAnswer("A", 12_000);
+    store.resolveRound("A", { answer: "A", responseTimeMs: 3_000 }, null);
+    const state = useGameStore.getState();
+    assert.equal(state.roundReviews[0].pointsEarned, 140);
+    assert.deepEqual(role === "a" ? state.playerAResponseTimes : state.playerBResponseTimes, [3_000]);
+  }
 });
 
 check("host waits only for an opponent who never locked this round", () => {

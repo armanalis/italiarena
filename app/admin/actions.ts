@@ -314,7 +314,7 @@ export async function approveQuestionSubmission(
   // The service-role client has no signed-in user; the id comes from here.
   const reviewer = await requireAdmin();
 
-  const supabase = await getPrivilegedSupabase();
+  const supabase: Awaited<ReturnType<typeof createClient>> = await getPrivilegedSupabase();
 
   const { data: submission, error: fetchError } = await supabase
     .from("question_submissions")
@@ -350,67 +350,27 @@ export async function approveQuestionSubmission(
     return { success: false, error: validated.error };
   }
 
-  // Claim first: of two clicks only one gets the pending row, so the question is added once.
-  const { data: claimed, error: updateError } = await supabase
-    .from("question_submissions")
-    .update({
-      status: "approved",
-      reviewer_id: reviewer.id,
-      reviewer_notes: overrides.reviewer_notes?.trim() || null,
-      reviewed_at: new Date().toISOString(),
-      level: validated.data.level,
-      category: validated.data.category,
-      question_text: validated.data.question_text,
-      option_a: validated.data.option_a,
-      option_b: validated.data.option_b,
-      option_c: validated.data.option_c,
-      option_d: validated.data.option_d,
-      correct_answer: validated.data.correct_answer,
-    })
-    .eq("id", submissionId)
-    .eq("status", "pending")
-    .select("id");
-
-  if (updateError) {
-    return { success: false, error: updateError.message };
-  }
-
-  if (!claimed?.length) {
-    return { success: false, error: "Pending submission not found." };
-  }
-
-  const { error: insertError } = await supabase.from("questions_active").insert({
-    language: validated.data.language,
-    level: validated.data.level,
-    category: validated.data.category,
-    question_text: validated.data.question_text,
-    option_a: validated.data.option_a,
-    option_b: validated.data.option_b,
-    option_c: validated.data.option_c,
-    option_d: validated.data.option_d,
-    correct_answer: validated.data.correct_answer,
+  // The database claims the pending row and publishes it in one transaction.
+  const { data: approved, error } = await supabase.rpc("admin_approve_question_submission", {
+    p_submission_id: submissionId,
+    p_reviewer_id: reviewer.id,
+    p_reviewer_notes: overrides.reviewer_notes?.trim() || null,
+    p_level: validated.data.level,
+    p_category: validated.data.category,
+    p_question_text: validated.data.question_text,
+    p_option_a: validated.data.option_a,
+    p_option_b: validated.data.option_b,
+    p_option_c: validated.data.option_c,
+    p_option_d: validated.data.option_d,
+    p_correct_answer: validated.data.correct_answer,
   });
 
-  if (insertError) {
-    // Give the claim back as it was, so the admin can try again.
-    await supabase
-      .from("question_submissions")
-      .update({
-        status: "pending",
-        reviewer_id: null,
-        reviewer_notes: null,
-        reviewed_at: null,
-        level: row.level,
-        category: row.category,
-        question_text: row.question_text,
-        option_a: row.option_a,
-        option_b: row.option_b,
-        option_c: row.option_c,
-        option_d: row.option_d,
-        correct_answer: row.correct_answer,
-      })
-      .eq("id", submissionId);
-    return { success: false, error: insertError.message };
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  if (!approved) {
+    return { success: false, error: "Pending submission not found." };
   }
 
   revalidatePath("/admin");

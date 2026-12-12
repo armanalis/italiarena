@@ -31,6 +31,7 @@ import {
   disarmMatchmakingAutosearch,
   shouldAutosearchMatchmaking,
 } from "@/lib/matchmaking-intent";
+import { createMatchSearch } from "@/lib/match-search";
 import type { UserProfile } from "@/lib/types";
 import { isAutoBotEnabled } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
@@ -61,26 +62,16 @@ export function MatchmakingLobby({
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const redirectingRef = useRef(false);
   const cancelledRef = useRef(false);
-  const searchInFlightRef = useRef(false);
+  const searchRef = useRef<ReturnType<typeof createMatchSearch> | null>(null);
   const searchIntervalRef = useRef<number | null>(null);
   const timerIntervalRef = useRef<number | null>(null);
   const noMatchHandledRef = useRef(false);
-  const handleActiveMatchRef = useRef<
-    (
-      sessionId: string,
-      playlist: Parameters<typeof startMatch>[0]["playlist"],
-      opponent: NonNullable<Parameters<typeof startMatch>[0]["opponent"]>
-    ) => void
-  >(() => {});
 
   const gameSessionId = useGameStore((state) => state.gameSessionId);
   const setSearching = useGameStore((state) => state.setSearching);
   const setSessionId = useGameStore((state) => state.setSessionId);
-  const startMatch = useGameStore((state) => state.startMatch);
   const reset = useGameStore((state) => state.reset);
 
-  // After a finished match, Back/swipe must not auto-search again. Intentional
-  // entries (Find opponent / Play again) arm auto-search before navigating.
   const [searchArmed, setSearchArmed] = useState(
     () => mode === "bot" || shouldAutosearchMatchmaking()
   );
@@ -109,51 +100,48 @@ export function MatchmakingLobby({
       window.clearInterval(searchIntervalRef.current);
       searchIntervalRef.current = null;
     }
-
     if (timerIntervalRef.current !== null) {
       window.clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
     }
   }, []);
 
-  const exitLobby = useCallback(async () => {
-    if (redirectingRef.current || cancelledRef.current) {
-      return;
-    }
+  const goToMatch = useCallback(
+    (sessionId: string) => {
+      if (redirectingRef.current) return;
+      redirectingRef.current = true;
+      clearTimers();
+      disarmMatchmakingAutosearch();
+      setSessionId(sessionId);
+      setStatusMessage(t("Opponent found — starting match..."));
+      router.replace(`/match/${sessionId}`);
+    },
+    [clearTimers, router, setSessionId, t]
+  );
 
+  const exitLobby = useCallback(async () => {
+    if (redirectingRef.current || cancelledRef.current) return;
     cancelledRef.current = true;
     redirectingRef.current = true;
     setIsExiting(true);
     clearTimers();
-
-    const sessionId = useGameStore.getState().gameSessionId;
-    await cancelMatchSearch(sessionId);
+    const search = searchRef.current;
+    searchRef.current = null;
+    const result = await (search?.finish() ?? Promise.resolve(null));
+    if (result?.success && result.status === "active") {
+      goToMatch(result.sessionId);
+      return;
+    }
     reset();
-
     router.replace("/");
-  }, [clearTimers, reset, router]);
-
-  const goToMatch = useCallback(
-    (sessionId: string) => {
-      if (redirectingRef.current) {
-        return;
-      }
-
-      redirectingRef.current = true;
-      clearTimers();
-      // Replace (not push) so browser Back from the post-match review cannot
-      // return here and restart searching. Also disarm auto-search as a
-      // belt-and-suspenders guard for any residual history entry.
-      disarmMatchmakingAutosearch();
-      router.replace(`/match/${sessionId}`);
-    },
-    [clearTimers, router]
-  );
+  }, [clearTimers, goToMatch, reset, router]);
 
   const beginSearch = useCallback(() => {
     armMatchmakingAutosearch();
     noMatchHandledRef.current = false;
     cancelledRef.current = false;
+    redirectingRef.current = false;
+    searchRef.current = null;
     setSecondsLeft(MATCH_SEARCH_SECONDS);
     setShowNoMatchDialog(false);
     setError(null);
@@ -163,69 +151,54 @@ export function MatchmakingLobby({
   }, [setSearching, t]);
 
   const handlePlayVsBot = useCallback(async () => {
-    if (isStartingBot || redirectingRef.current) {
-      return;
-    }
-
+    if (isStartingBot || redirectingRef.current) return;
     setIsStartingBot(true);
     setShowNoMatchDialog(false);
     clearTimers();
-
     const result = await startBotMatch(botDifficulty);
-
     if (!result.success) {
       setError(result.error);
       setIsStartingBot(false);
       setShowNoMatchDialog(true);
       return;
     }
-
-    if (result.data.status !== "active" || !result.data.opponent) {
-      setError("Could not start bot match.");
-      setIsStartingBot(false);
-      setShowNoMatchDialog(true);
-      return;
-    }
-
-    setSessionId(result.data.sessionId);
-    startMatch({
-      gameSessionId: result.data.sessionId,
-      opponent: result.data.opponent,
-      playlist: result.data.playlist,
-      botDifficulty,
-    });
-    setStatusMessage(t("{bot} ready — starting match...", { bot: t(BOT_DIFFICULTY_LABELS[botDifficulty]) }));
+    setStatusMessage(
+      t("{bot} ready — starting match...", { bot: t(BOT_DIFFICULTY_LABELS[botDifficulty]) })
+    );
     goToMatch(result.data.sessionId);
-  }, [botDifficulty, clearTimers, goToMatch, isStartingBot, setSessionId, startMatch, t]);
+  }, [botDifficulty, clearTimers, goToMatch, isStartingBot, t]);
 
   const handleSearchTimeout = useCallback(async () => {
-    if (
-      noMatchHandledRef.current ||
-      cancelledRef.current ||
-      redirectingRef.current
-    ) {
+    if (noMatchHandledRef.current || cancelledRef.current || redirectingRef.current) {
       return;
     }
-
     noMatchHandledRef.current = true;
     clearTimers();
     setStatusMessage(t("No matches found"));
 
-    const sessionId = useGameStore.getState().gameSessionId;
-    await cancelMatchSearch(sessionId);
-    // Settings → Gameplay can turn this off; then the dialog asks.
+    const search = searchRef.current;
+    searchRef.current = null;
+    const result = await (search?.finish() ?? Promise.resolve(null));
+    if (cancelledRef.current || redirectingRef.current) return;
+    if (result?.success && result.status === "active") {
+      goToMatch(result.sessionId);
+      return;
+    }
+    if (!result?.success) {
+      setError(result?.error ?? t("Could not reach the game. Try again."));
+      setShowNoMatchDialog(true);
+      return;
+    }
+    // Cancelled for real. Auto-bot only after that, never while a join may still land.
     if (isAutoBotEnabled()) {
       void handlePlayVsBot();
     } else {
       setShowNoMatchDialog(true);
     }
-  }, [clearTimers, handlePlayVsBot, t]);
+  }, [clearTimers, goToMatch, handlePlayVsBot, t]);
 
   const handleReturnToDashboard = useCallback(async () => {
-    if (redirectingRef.current) {
-      return;
-    }
-
+    if (redirectingRef.current) return;
     cancelledRef.current = true;
     redirectingRef.current = true;
     setShowNoMatchDialog(false);
@@ -235,97 +208,34 @@ export function MatchmakingLobby({
     router.replace("/");
   }, [clearTimers, reset, router]);
 
-  const handleActiveMatch = useCallback(
-    (
-      sessionId: string,
-      playlist: Parameters<typeof startMatch>[0]["playlist"],
-      opponent: NonNullable<Parameters<typeof startMatch>[0]["opponent"]>
-    ) => {
-      if (cancelledRef.current) {
-        return;
-      }
-
-      startMatch({
-        gameSessionId: sessionId,
-        opponent,
-        playlist,
-        botDifficulty: opponent.isGhost ? botDifficulty : null,
-      });
-      setStatusMessage(
-        opponent.isGhost
-          ? t("{bot} ready — starting match...", { bot: t(BOT_DIFFICULTY_LABELS[botDifficulty]) })
-          : t("Opponent found — starting match...")
-      );
-      goToMatch(sessionId);
-    },
-    [botDifficulty, goToMatch, startMatch, t]
-  );
-
-  // Before the effects below, so they always call the current handler.
   useEffect(() => {
-    handleActiveMatchRef.current = handleActiveMatch;
-  }, [handleActiveMatch]);
-
-  const runSearch = useCallback(async () => {
-    if (
-      cancelledRef.current ||
-      redirectingRef.current ||
-      noMatchHandledRef.current
-    ) {
-      return;
-    }
-
-    // Never let two searches overlap: on slow connections a second in-flight
-    // call doesn't know about the session the first one just created, so it
-    // would create a duplicate lobby and split the two players across
-    // different sessions (different playlists = different questions).
-    if (searchInFlightRef.current) {
-      return;
-    }
-    searchInFlightRef.current = true;
-
-    try {
-      // Read the live value, not a stale closure capture.
-      const result = await searchForMatch(useGameStore.getState().gameSessionId);
-
-      if (cancelledRef.current || redirectingRef.current) {
-        return;
-      }
-
-      if (!result.success) {
-        setError(result.error);
-        return;
-      }
-
-      setError(null);
-      setSessionId(result.data.sessionId);
-
-      if (result.data.status === "active" && result.data.opponent) {
-        handleActiveMatch(
-          result.data.sessionId,
-          result.data.playlist,
-          result.data.opponent
-        );
-      }
-    } finally {
-      searchInFlightRef.current = false;
-    }
-  }, [handleActiveMatch, setSessionId]);
-
-  useEffect(() => {
-    if (!isSearching) {
-      return;
-    }
+    if (!isSearching) return;
     setSearching();
   }, [isSearching, setSearching]);
 
   useEffect(() => {
-    if (!isSearching || isBotMode) {
-      return;
-    }
+    if (!isSearching || isBotMode) return;
 
-    runSearch();
-    searchIntervalRef.current = window.setInterval(runSearch, SEARCH_INTERVAL_MS);
+    // One controller for the whole search attempt — Strict Mode remounts must
+    // not replace it mid-flight, or timeout/cancel lose the in-flight poll.
+    const search = (searchRef.current ??= createMatchSearch(searchForMatch, cancelMatchSearch));
+
+    const run = async () => {
+      const result = await search.poll();
+      if (cancelledRef.current || redirectingRef.current || !result) return;
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setSessionId(result.data.sessionId);
+      if (result.data.status === "active") goToMatch(result.data.sessionId);
+    };
+
+    void run();
+    searchIntervalRef.current = window.setInterval(() => {
+      void run();
+    }, SEARCH_INTERVAL_MS);
 
     return () => {
       if (searchIntervalRef.current !== null) {
@@ -333,13 +243,10 @@ export function MatchmakingLobby({
         searchIntervalRef.current = null;
       }
     };
-  }, [isBotMode, isSearching, runSearch]);
+  }, [goToMatch, isBotMode, isSearching, setSessionId]);
 
   useEffect(() => {
-    if (!isSearching || isBotMode) {
-      return;
-    }
-
+    if (!isSearching || isBotMode) return;
     timerIntervalRef.current = window.setInterval(() => {
       setSecondsLeft((current) => {
         if (current <= 1) {
@@ -352,7 +259,6 @@ export function MatchmakingLobby({
         return current - 1;
       });
     }, 1000);
-
     return () => {
       if (timerIntervalRef.current !== null) {
         window.clearInterval(timerIntervalRef.current);
@@ -362,61 +268,35 @@ export function MatchmakingLobby({
   }, [isBotMode, isSearching]);
 
   useEffect(() => {
-    if (
-      !isSearching ||
-      isBotMode ||
-      secondsLeft !== 0 ||
-      noMatchHandledRef.current
-    ) {
+    if (!isSearching || isBotMode || secondsLeft !== 0 || noMatchHandledRef.current) {
       return;
     }
-
     void handleSearchTimeout();
   }, [handleSearchTimeout, isBotMode, isSearching, secondsLeft]);
 
   useEffect(() => {
-    if (!isBotMode || cancelledRef.current) {
-      return;
-    }
-
+    if (!isBotMode || cancelledRef.current) return;
     let cancelled = false;
-
     async function startInstantGhostMatch() {
       const result = await startBotMatch(botDifficulty);
-      if (cancelled || cancelledRef.current) {
-        return;
-      }
-
+      if (cancelled || cancelledRef.current) return;
       if (!result.success) {
         setError(result.error);
         return;
       }
-
-      if (result.data.status !== "active" || !result.data.opponent) {
-        setError("Could not start ghost match.");
-        return;
-      }
-
-      setSessionId(result.data.sessionId);
-      handleActiveMatchRef.current(
-        result.data.sessionId,
-        result.data.playlist,
-        result.data.opponent
+      setStatusMessage(
+        t("{bot} ready — starting match...", { bot: t(BOT_DIFFICULTY_LABELS[botDifficulty]) })
       );
+      goToMatch(result.data.sessionId);
     }
-
     void startInstantGhostMatch();
-
     return () => {
       cancelled = true;
     };
-  }, [botDifficulty, isBotMode, setSessionId]);
+  }, [botDifficulty, goToMatch, isBotMode, t]);
 
   useEffect(() => {
-    if (!gameSessionId || cancelledRef.current) {
-      return;
-    }
-
+    if (!gameSessionId || cancelledRef.current || isBotMode) return;
     const sessionChannel = supabase
       .channel(`game-session-${gameSessionId}`)
       .on(
@@ -427,52 +307,30 @@ export function MatchmakingLobby({
           table: "game_sessions",
           filter: `id=eq.${gameSessionId}`,
         },
-        async (payload) => {
-          if (cancelledRef.current || redirectingRef.current) {
-            return;
-          }
-
-          const updated = payload.new as {
-            id: string;
-            status: string;
-            player_b_id: string | null;
-          };
-
-          if (updated.status !== "active") {
-            return;
-          }
-
-          const result = await searchForMatch(updated.id);
+        async () => {
+          if (cancelledRef.current || redirectingRef.current) return;
+          const result = await searchRef.current?.poll();
           if (
-            result.success &&
-            result.data.status === "active" &&
-            result.data.opponent
+            !cancelledRef.current &&
+            !redirectingRef.current &&
+            result?.success &&
+            result.data.status === "active"
           ) {
-            handleActiveMatch(
-              result.data.sessionId,
-              result.data.playlist,
-              result.data.opponent
-            );
+            goToMatch(result.data.sessionId);
           }
         }
       )
       .subscribe();
-
     return () => {
       supabase.removeChannel(sessionChannel);
     };
-  }, [gameSessionId, handleActiveMatch, supabase]);
+  }, [gameSessionId, goToMatch, isBotMode, supabase]);
 
   useEffect(() => {
-    if (isBotMode) {
-      return;
-    }
-
-    // Private: signed-in players only (a realtime.messages policy).
+    if (isBotMode) return;
     const channel = supabase.channel("waiting_room", {
       config: { private: true, presence: { key: profile.id } },
     });
-
     channel
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState<PresencePlayer>();
@@ -494,13 +352,9 @@ export function MatchmakingLobby({
           });
         }
       });
-
     channelRef.current = channel;
-
     return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-      }
+      if (channelRef.current) supabase.removeChannel(channelRef.current);
     };
   }, [isBotMode, language, level, profile.id, supabase]);
 
@@ -512,7 +366,6 @@ export function MatchmakingLobby({
             <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-border bg-muted/60 sm:size-20">
               <Swords className="size-8 text-accent sm:size-10" />
             </div>
-
             <div className="space-y-2">
               <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
                 {t("Ready when you are")}
@@ -521,26 +374,19 @@ export function MatchmakingLobby({
                 {t("Take your time reviewing the last match. Search only starts when you choose to play again.")}
               </p>
             </div>
-
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Badge variant="secondary" className="gap-1.5">
                 <Users className="size-3.5" />
                 {t("{n} online in your bracket", { n: onlineCount })}
               </Badge>
             </div>
-
             {error && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {t(error)}
               </div>
             )}
-
             <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center">
-              <Button
-                type="button"
-                className="min-h-11 w-full sm:w-auto"
-                onClick={beginSearch}
-              >
+              <Button type="button" className="min-h-11 w-full sm:w-auto" onClick={beginSearch}>
                 {t("Find opponent")}
               </Button>
               <Button
@@ -568,7 +414,6 @@ export function MatchmakingLobby({
           <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-border bg-muted/60 sm:size-20">
             <Loader2 className="size-8 animate-spin text-accent sm:size-10" />
           </div>
-
           <div className="space-y-2">
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{statusMessage}</h1>
             <p className="text-sm text-muted-foreground">
@@ -577,7 +422,6 @@ export function MatchmakingLobby({
                 : t("Matching {language} learners at level {level}", { language: t(language), level })}
             </p>
           </div>
-
           {!isBotMode && (
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Badge variant="secondary" className="gap-1.5">
@@ -586,7 +430,6 @@ export function MatchmakingLobby({
               </Badge>
             </div>
           )}
-
           <div className="space-y-3">
             {!isBotMode && (
               <>
@@ -623,13 +466,11 @@ export function MatchmakingLobby({
               </p>
             )}
           </div>
-
           {error && (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {t(error)}
             </div>
           )}
-
           <Button
             type="button"
             variant="outline"
@@ -653,7 +494,9 @@ export function MatchmakingLobby({
           <DialogHeader>
             <DialogTitle>{t("No matches found")}</DialogTitle>
             <DialogDescription>
-              {t("We couldn't find another player at your {language} level. Would you like to play vs bot or go back to the Arena?", { language: t(language) })}
+              {error
+                ? t(error)
+                : t("We couldn't find another player at your {language} level. Would you like to play vs bot or go back to the Arena?", { language: t(language) })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-col">

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { recordMatchMistakes } from "@/app/(app)/stats/actions";
 import { getAuthUserId, getCurrentUserProfile, isGuestUser } from "@/lib/auth";
 import {
   cachedDashboardQuery,
@@ -38,7 +37,7 @@ import {
   validateNewPassword,
 } from "@/lib/password-rules";
 import { mapUsernameSaveError, USERNAME_TAKEN_MESSAGE } from "@/lib/username-errors";
-import type { CorrectAnswer, PlayerStats } from "@/types/database.types";
+import type { PlayerStats } from "@/types/database.types";
 
 export type SettingsActionResult =
   | { success: true; redirectTo?: string }
@@ -497,52 +496,39 @@ export async function refreshDashboardAfterMatch(): Promise<void> {
   }
 }
 
-/** Score, result and opponent type are worked out on the server (finalize_match_result). */
+/** One transaction saves both players' results and mistakes from the stored score. */
 export async function saveMatchResult(payload: {
   sessionId: string;
   opponentDisplayName: string;
-  mistakes: Array<{
-    questionId: string;
-    selectedAnswer: CorrectAnswer | null;
-  }>;
 }): Promise<SettingsActionResult> {
   try {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) {
-    return { success: false, error: "Not authenticated." };
-  }
+    if (!user) {
+      return { success: false, error: "Not authenticated." };
+    }
 
-  const { error: finalizeError } = await supabase.rpc("finalize_match_result", {
-    p_session_id: payload.sessionId,
-    p_opponent_display_name: payload.opponentDisplayName,
-    // Already marked as seen when the match page opened (getMatchSession).
-    p_question_ids: [],
-  });
+    const { error } = await supabase.rpc("finalize_match_result", {
+      p_session_id: payload.sessionId,
+      p_opponent_display_name: payload.opponentDisplayName,
+      // Already marked as seen when the match page opened (getMatchSession).
+      p_question_ids: [],
+    });
 
-  if (finalizeError) {
-    return { success: false, error: finalizeError.message };
-  }
+    if (error) {
+      return { success: false, error: error.message };
+    }
 
-  const mistakeResult = await recordMatchMistakes(
-    payload.sessionId,
-    payload.mistakes
-  );
-
-  if (!mistakeResult.success) {
-    return mistakeResult;
-  }
-
-  revalidatePath("/settings");
-  revalidatePath("/stats");
-  revalidatePath("/recent");
-  revalidatePath("/leaderboard");
-  revalidateUserDashboard(user.id);
-  revalidateLeaderboard();
-  return { success: true };
+    revalidatePath("/settings");
+    revalidatePath("/stats");
+    revalidatePath("/recent");
+    revalidatePath("/leaderboard");
+    revalidateUserDashboard(user.id);
+    revalidateLeaderboard();
+    return { success: true };
   } catch (error) {
     return {
       success: false,

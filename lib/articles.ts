@@ -303,7 +303,13 @@ export function toSprintArchive(today: string, days: Record<string, number>): Sp
   }
   return archive;
 }
-export type SprintResult = { score: number; rejected: boolean; best: number | null };
+export type SprintResult = {
+  score: number;
+  rejected: boolean;
+  best: number | null;
+  /** Only the answers actually scored, possibly an earlier checkpoint. */
+  answers: string[];
+};
 export type ArticleStats = {
   best: Record<string, number>;
   today: Record<string, number>;
@@ -360,7 +366,7 @@ export async function loadSprintHistory(
 
 export type SprintReview = { sprint: SprintStart; answers: string[]; score: number };
 
-/** A finished scored Sprint's cards and answers (date null = today). Null when not finished or the call fails. */
+/** A finished or expired scored Sprint's cards and answers (date null = today). */
 export async function loadSprintReview(
   supabase: SupabaseClient,
   language: TargetLanguage,
@@ -407,7 +413,11 @@ export async function finishSprint(
         p_answers: answers,
       })
       .abortSignal(AbortSignal.timeout(FINISH_TIMEOUT_MS));
-    return error || !data ? { ok: false, error: errorMessage(error?.message) } : { ok: true, value: data as SprintResult };
+    const value = data as SprintResult | null;
+    if (error || !value || !Array.isArray(value.answers)) {
+      return { ok: false, error: errorMessage(error?.message) };
+    }
+    return { ok: true, value };
   } catch {
     return { ok: false, error: errorMessage() };
   }

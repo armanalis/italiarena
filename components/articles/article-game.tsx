@@ -253,12 +253,15 @@ export function ArticleGame({
     return () => window.removeEventListener("keydown", onKey);
   }, [card, helpOpen, kind, language, pick]);
 
-  const played = sprint ? sprint.cards.slice(0, answers.length) : [];
-  const rightCount = played.filter((played, i) => answers[i] === played.article).length;
+  // A late or divergent submission may have been replaced by a checkpoint.
+  // Keep the local picks for retries, but only show confirmed answers in results.
+  const displayedAnswers = phase === "done" ? result?.answers ?? [] : answers;
+  const played = sprint ? sprint.cards.slice(0, displayedAnswers.length) : [];
+  const rightCount = played.filter((played, i) => displayedAnswers[i] === played.article).length;
   const missed = [
     ...new Map(
       played
-        .map((played, i) => ({ card: played, picked: answers[i] }))
+        .map((played, i) => ({ card: played, picked: displayedAnswers[i] }))
         .filter(({ card, picked }) => picked !== card.article)
         .map((miss) => [miss.card.id, miss])
     ).values(),
@@ -306,10 +309,9 @@ export function ArticleGame({
   function openReview(loaded: SprintReview) {
     ended.current = true;
     setSprint(loaded.sprint);
-    setAnswers(loaded.answers);
     setFeedback(null);
     setError(null);
-    setResult({ score: loaded.score, rejected: false, best: best ?? null });
+    setResult({ score: loaded.score, answers: loaded.answers, rejected: false, best: best ?? null });
     setPhase("done");
   }
   const sprintPast = Boolean(sprint?.date && archiveToday && sprint.date !== archiveToday);
@@ -540,7 +542,7 @@ export function ArticleGame({
                 <p className="text-sm text-muted-foreground">
                   {result.rejected
                     ? t("Your answers reached us too late, so this one counts as 0.")
-                    : `${t("right out of {n}", { n: answers.length })}${result.best !== null ? ` · ${t("best {n}", { n: result.best })}` : ""}`}
+                    : `${t("right out of {n}", { n: result.answers.length })}${result.best !== null ? ` · ${t("best {n}", { n: result.best })}` : ""}`}
                 </p>
               </>
             ) : sprint.scored && !sprintPast && today !== undefined ? (

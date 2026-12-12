@@ -73,12 +73,13 @@ async function runDailyReminderCron(options: { dryRun: boolean }) {
 
   const outcomes = await mapWithConcurrency(due, USER_CONCURRENCY, async (user) => {
     const empty = { sent: 0, failed: 0, pruned: 0, notified: 0, skipped: 0 };
+    const claimedAt = now.toISOString();
 
     // Atomic claim: succeeds only while the row still holds the value read
     // above, so of two overlapping runs only one sends.
     const claim = admin
       .from("users")
-      .update({ last_reminder_sent_at: now.toISOString() })
+      .update({ last_reminder_sent_at: claimedAt })
       .eq("id", user.id);
     const { data: claimed, error: claimError } = await (user.last_reminder_sent_at
       ? claim.eq("last_reminder_sent_at", user.last_reminder_sent_at)
@@ -92,6 +93,19 @@ async function runDailyReminderCron(options: { dryRun: boolean }) {
     if (!claimed || claimed.length === 0) {
       return { ...empty, skipped: 1 };
     }
+
+    const releaseClaim = async () => {
+      try {
+        // Only if this run still owns the claim: another successful send later must keep its stamp.
+        await admin
+          .from("users")
+          .update({ last_reminder_sent_at: user.last_reminder_sent_at })
+          .eq("id", user.id)
+          .eq("last_reminder_sent_at", claimedAt);
+      } catch (releaseError) {
+        console.error("Daily reminder claim release failed for user", user.id, releaseError);
+      }
+    };
 
     try {
       const [{ data: streaks }, { data: reviewDue }] = await Promise.all([
@@ -115,10 +129,14 @@ async function runDailyReminderCron(options: { dryRun: boolean }) {
         totals.failed += result.failed;
         totals.pruned += result.pruned;
       }
+      if (totals.sent === 0) {
+        await releaseClaim();
+      }
       return { ...totals, notified: totals.sent > 0 ? 1 : 0 };
     } catch (error) {
       // One user's failure must not abandon the rest of the batch.
       console.error("Daily reminder failed for user", user.id, error);
+      await releaseClaim();
       return { ...empty, failed: 1 };
     }
   });

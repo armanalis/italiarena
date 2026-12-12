@@ -26,16 +26,11 @@ export function MatchResultRecorder() {
     }
 
     savingRef.current = true;
+    let cancelled = false;
 
     const payload = {
       sessionId: state.gameSessionId,
       opponentDisplayName: state.opponent?.displayName ?? "Opponent",
-      mistakes: state.roundReviews
-        .filter((round) => !round.wasCorrect && !round.isTiebreaker)
-        .map((round) => ({
-          questionId: round.questionId,
-          selectedAnswer: round.selectedAnswer,
-        })),
     };
 
     // A dropped request (mobile network) must not lose the match: this
@@ -44,23 +39,31 @@ export function MatchResultRecorder() {
     void (async () => {
       try {
         for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
+          if (cancelled) return;
           const response = await saveMatchResult(payload).catch(() => null);
+          if (cancelled) return;
           if (response?.success) {
-            markMatchSaved();
+            markMatchSaved(payload.sessionId);
             return;
           }
           if (attempt < SAVE_ATTEMPTS) {
             await new Promise((resolve) => window.setTimeout(resolve, 1_500 * attempt));
           }
         }
+        if (cancelled) return;
         // Reloading runs this again; saving twice is safe (see above).
         toast.error(t("Your match result could not be saved. Check your connection and reload this page."), {
           duration: Infinity,
         });
       } finally {
-        savingRef.current = false;
+        if (!cancelled) savingRef.current = false;
       }
     })();
+
+    return () => {
+      cancelled = true;
+      savingRef.current = false;
+    };
   }, [markMatchSaved, matchSaved, roundPhase, t]);
 
   return null;

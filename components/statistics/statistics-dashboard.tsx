@@ -100,7 +100,6 @@ export function StatisticsDashboard({
     ).length,
   }));
 
-  const hasStats = Boolean(stats?.matches_played);
   const hasMistakes = mistakes.length > 0;
 
   function startPractice(
@@ -155,7 +154,7 @@ export function StatisticsDashboard({
             {t("Track your {language} match performance and review questions you still need to learn.", { language: t(language) })}
           </p>
         </div>
-        <ResetStatsButton hasStats={hasStats} />
+        <ResetStatsButton />
       </div>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

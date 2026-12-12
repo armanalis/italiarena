@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import {
   addDays,
+  isIsoDate,
   italyToday,
   keyboardMarks,
   puzzleNumber,
@@ -75,6 +76,16 @@ check("archive lists past days newest first, from puzzle #1", () => {
     ]
   );
   assert.equal(toWordleArchive("2026-12-31", {}).length, 30);
+});
+
+check("shared puzzle and Sprint dates must be real calendar days", () => {
+  for (const day of ["2024-02-29", "2000-02-29", "2026-12-31"]) {
+    assert.equal(isIsoDate(day), true, day);
+  }
+  for (const day of [undefined, ["2026-12-31"], "2026-2-01", "2026-00-01", "2026-13-01", "2026-01-00",
+    "2026-01-32", "2026-02-29", "1900-02-29", "2026-04-31", "0000-01-01", "2026-01-01T00:00:00Z"]) {
+    assert.equal(isIsoDate(day), false, String(day));
+  }
 });
 
 check("puzzle dates follow Italy time", () => {

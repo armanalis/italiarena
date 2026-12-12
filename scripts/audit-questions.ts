@@ -11,97 +11,19 @@
  * Writes JSONL + summary under tmp/question-audit/.
  * --quarantine-fails moves final_verdict=fail rows into questions_flagged.
  */
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import path from "node:path";
 import {
   auditQuestion,
   type QuestionAuditResult,
 } from "../lib/question-audit";
-import { PROFICIENCY_LEVELS, type ProficiencyLevel } from "../lib/constants";
-import { normalizeQuestionCategory } from "../lib/match";
+import type { ProficiencyLevel } from "../lib/constants";
+import { mapWithConcurrency } from "../lib/map-with-concurrency";
+import { parseQuestionAuditArgs } from "../lib/question-audit-args";
 import type { Database, QuestionActive } from "../types/database.types";
 
-process.loadEnvFile(".env.local");
-
-type CliOptions = {
-  level: ProficiencyLevel | null;
-  all: boolean;
-  limit: number | null;
-  concurrency: number;
-  skipAi: boolean;
-  resume: boolean;
-  quarantineFails: boolean;
-  delayMs: number;
-};
-
 const OUT_DIR = path.join(process.cwd(), "tmp", "question-audit");
-
-function parseArgs(argv: string[]): CliOptions {
-  const opts: CliOptions = {
-    level: null,
-    all: false,
-    limit: null,
-    concurrency: 2,
-    skipAi: false,
-    resume: false,
-    quarantineFails: false,
-    delayMs: 250,
-  };
-
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const next = argv[i + 1];
-
-    if (arg === "--all") {
-      opts.all = true;
-      continue;
-    }
-    if (arg === "--mechanical-only") {
-      opts.skipAi = true;
-      continue;
-    }
-    if (arg === "--resume") {
-      opts.resume = true;
-      continue;
-    }
-    if (arg === "--quarantine-fails") {
-      opts.quarantineFails = true;
-      continue;
-    }
-    if (arg === "--level" && next) {
-      if (!(PROFICIENCY_LEVELS as readonly string[]).includes(next)) {
-        throw new Error(
-          `Invalid --level ${next}. Expected one of: ${PROFICIENCY_LEVELS.join(", ")}`
-        );
-      }
-      opts.level = next as ProficiencyLevel;
-      i += 1;
-      continue;
-    }
-    if (arg === "--limit" && next) {
-      opts.limit = Number(next);
-      i += 1;
-      continue;
-    }
-    if (arg === "--concurrency" && next) {
-      opts.concurrency = Math.max(1, Number(next));
-      i += 1;
-      continue;
-    }
-    if (arg === "--delay-ms" && next) {
-      opts.delayMs = Math.max(0, Number(next));
-      i += 1;
-      continue;
-    }
-  }
-
-  if (!opts.all && !opts.level) {
-    throw new Error("Pass --level <CEFR> or --all");
-  }
-
-  return opts;
-}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -163,74 +85,19 @@ async function fetchQuestions(
   return limit ? rows.slice(0, limit) : rows;
 }
 
-async function quarantineQuestion(
-  supabase: ReturnType<typeof createClient<Database>>,
-  question: QuestionActive
-) {
-  const category = normalizeQuestionCategory(question.category);
-
-  const { error: insertError } = await supabase.from("questions_flagged").upsert(
-    {
-      id: question.id,
-      language: question.language,
-      level: question.level,
-      category,
-      question_text: question.question_text,
-      option_a: question.option_a,
-      option_b: question.option_b,
-      option_c: question.option_c,
-      option_d: question.option_d,
-      correct_answer: question.correct_answer,
-      random_float: question.random_float,
-      text_tr: question.text_tr ?? null,
-      text_it: question.text_it ?? null,
-      report_count: 1,
-    },
-    { onConflict: "id" }
-  );
-
-  if (insertError) {
-    throw new Error(
-      `Quarantine insert failed for ${question.id}: ${insertError.message}`
-    );
+async function quarantineQuestion(supabase: SupabaseClient, questionId: string) {
+  const { data, error } = await supabase.rpc("audit_quarantine_question", {
+    p_question_id: questionId,
+  });
+  if (error) {
+    throw new Error(`Quarantine failed for ${questionId}: ${error.message}`);
   }
-
-  const { error: deleteError } = await supabase
-    .from("questions_active")
-    .delete()
-    .eq("id", question.id);
-
-  if (deleteError) {
-    throw new Error(
-      `Quarantine delete failed for ${question.id}: ${deleteError.message}`
-    );
-  }
-}
-
-async function mapPool<T, R>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T, index: number) => Promise<R>
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let nextIndex = 0;
-
-  async function run() {
-    while (nextIndex < items.length) {
-      const index = nextIndex;
-      nextIndex += 1;
-      results[index] = await worker(items[index], index);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, items.length) }, () => run())
-  );
-  return results;
+  return data === true;
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const opts = parseQuestionAuditArgs(process.argv.slice(2));
+  process.loadEnvFile(".env.local");
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -283,7 +150,7 @@ async function main() {
 
   let completed = 0;
 
-  await mapPool(pending, opts.concurrency, async (question) => {
+  await mapWithConcurrency(pending, opts.concurrency, async (question) => {
     const result = await auditQuestion(question, {
       skipAi: opts.skipAi,
       apiKey: groqKey,
@@ -293,8 +160,8 @@ async function main() {
     counts[result.final_verdict] += 1;
 
     if (opts.quarantineFails && result.final_verdict === "fail") {
-      await quarantineQuestion(supabase, question);
-      counts.quarantined += 1;
+      const moved = await quarantineQuestion(supabase, question.id);
+      if (moved) counts.quarantined += 1;
     }
 
     await appendFile(jsonlPath, `${JSON.stringify(result)}\n`);

@@ -5,7 +5,7 @@ import { AuroraCanvas } from "@/components/aurora-canvas";
 import { LoginForm } from "@/components/auth/login-form";
 import { LegalFooter } from "@/components/legal/privacy-policy";
 import { getPostAuthPath } from "@/lib/auth";
-import { isEmailVerifiedUser } from "@/lib/guest-auth";
+import { isEmailVerifiedUser, isGuestAuthUser } from "@/lib/guest-auth";
 import { getProductionSiteUrl } from "@/lib/site-url";
 import { createClient } from "@/utils/supabase/server";
 import { getT, getUiLanguage } from "@/lib/i18n-server";
@@ -40,6 +40,7 @@ type LoginPageProps = {
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const supabase = await createClient();
+  let guestSignup = false;
 
   // After password reset, always stay on sign-in (never auto-route to dashboard).
   if (params.success === "password_reset") {
@@ -49,7 +50,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (user && isEmailVerifiedUser(user)) {
+    guestSignup = params.mode === "signup" && !!user && isGuestAuthUser(user);
+    if (user && isEmailVerifiedUser(user) && !guestSignup) {
       redirect(await getPostAuthPath());
     }
   }
@@ -92,7 +94,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             </div>
           )}
           {/* Keyed so client navigation between ?mode=signup and sign-in swaps the form */}
-          <LoginForm key={initialMode} initialMode={initialMode} />
+          <LoginForm key={initialMode} initialMode={initialMode} guestSignup={guestSignup} />
         </div>
         <LegalFooter locale={uiLanguage} className="mt-8" />
       </main>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorizeCron } from "@/lib/cron-auth";
 import { createAdminClient } from "@/utils/supabase/admin";
 
@@ -11,7 +12,7 @@ const STALE_WAITING_HOURS = 1;
 const STALE_ACTIVE_HOURS = 2;
 
 /**
- * Also deletes practice article Sprints left unfinished for a day, ends
+ * Also settles expired scored Sprints, deletes unfinished day-old practice runs, ends
  * Picture Duels both players left, and purges old abandoned matches and
  * guests gone for 30 days (purge_stale_rows in the database).
  *
@@ -53,8 +54,15 @@ async function runStaleSessionCleanup() {
     throw new Error(purgeError.message);
   }
 
-  // Practice Sprints left halfway (each row keeps 120 card ids) are never read
-  // again: nothing was scored and they carry no answers.
+  // The player may never reopen a scored Sprint, especially an archive day.
+  // As in lib/articles, the Sprint RPCs aren't in the generated Database type.
+  const sprintAdmin: SupabaseClient = admin;
+  const { data: sprintsSettled, error: sprintError } = await sprintAdmin.rpc("article_settle_expired_sprints");
+  if (sprintError) {
+    throw new Error(sprintError.message);
+  }
+
+  // Unfinished practice Sprints are never resumed or scored.
   const { count: practiceRunsDeleted, error: runsError } = await admin
     .from("article_runs")
     .delete({ count: "exact" })
@@ -96,6 +104,7 @@ async function runStaleSessionCleanup() {
     abandoned: (waiting.data?.length ?? 0) + (active.data?.length ?? 0),
     sessionsDeleted: purged?.sessions ?? 0,
     guestsDeleted: purged?.guests ?? 0,
+    sprintsSettled: sprintsSettled ?? 0,
     practiceRunsDeleted: practiceRunsDeleted ?? 0,
     duelsEnded,
     duelsFailed,
